@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2
+
+### Changed
+
+- Hybox runs on Hytale 0.8.0 and later and on the 0.9 pre-releases from 0.9.0-pre.1. On 0.9.0-pre.1 the server no longer warns that Hybox is out of date. Hytale 0.7.7 and the 0.8 pre-releases are no longer supported.
+
 ## 1.3.1
 
 ### Fixed
