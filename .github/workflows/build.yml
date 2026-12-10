@@ -41,11 +41,11 @@ jobs:
       - name: Run build
         run: ./gradlew $GRADLE_TASK --no-daemon
 
-      - name: Resolve newest Hytale 0.8 pre-release
+      - name: Resolve newest Hytale 0.9 pre-release
         id: server
         if: github.event_name != 'push'
         run: |
-          version=$(curl -fsSL https://maven.hytale.com/pre-release/com/hypixel/hytale/Server/maven-metadata.xml | sed -n 's:.*<version>\(0\.8\.[^<]*\)</version>.*:\1:p' | sort -V | tail -n 1)
+          version=$(curl -fsSL https://maven.hytale.com/pre-release/com/hypixel/hytale/Server/maven-metadata.xml | sed -n 's:.*<version>\(0\.9\.[^<]*\)</version>.*:\1:p' | sort -V | tail -n 1)
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Testing against Hytale pre-release $version" >> "$GITHUB_STEP_SUMMARY"

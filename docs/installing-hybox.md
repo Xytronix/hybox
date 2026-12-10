@@ -6,7 +6,7 @@
 2. Put it in the server's `mods` folder.
 3. Start the server. Hybox logs `Hybox started.` and `Config: <path>`.
 
-Hybox runs on Hytale 0.7.7 and later and on the 0.8 pre-releases. The Mixin details in reports need [Hyinit](https://github.com/IroriPowered/hyinit/releases) 0.5.0 or newer.
+Hybox runs on Hytale 0.8.0 and later and on the 0.9 pre-releases. The Mixin details in reports need [Hyinit](https://github.com/IroriPowered/hyinit/releases) 0.5.0 or newer.
 
 To remove Hybox, stop the server and delete the JAR. The data folder stays until you delete it.
 
