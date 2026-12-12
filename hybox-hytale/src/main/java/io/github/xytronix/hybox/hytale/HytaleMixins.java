@@ -96,15 +96,12 @@ final class HytaleMixins {
             number(snapshot.get("transformNanos")), number(snapshot.get("mixinTargetClasses")),
             number(snapshot.get("bootstrapMillis")), number(snapshot.get("problemsOmitted")));
         Map<String, Long> methodsBySource = methodMap == null ? null : methodsBySource(methodMap);
-        Map<?, ?> applyNanos = applyNanos(snapshot);
-        Map<String, Long> offBySettings = offBySettings(snapshot);
         List<MixinSection.Source> sources = new ArrayList<>();
         for (Map<?, ?> s : maps(snapshot.get("sources"))) {
             String file = string(s.get("file"));
             sources.add(new MixinSection.Source(file, string(s.get("pluginId")), string(s.get("version")),
                 string(s.get("sha256")), strings(s.get("configs")), bool(s.get("hasMain")), bool(s.get("mixinsSkipped")),
-                string(s.get("mixinCompatibility")), methodsBySource == null ? null : methodsBySource.getOrDefault(file, 0L),
-                number(applyNanos.get(file)), offBySettings.get(file)));
+                string(s.get("mixinCompatibility")), methodsBySource == null ? null : methodsBySource.getOrDefault(file, 0L)));
         }
         List<MixinSection.Config> configs = new ArrayList<>();
         for (Map<?, ?> c : maps(snapshot.get("configs"))) {
@@ -121,23 +118,6 @@ final class HytaleMixins {
         List<MixinSection.Overlap> overlaps = methodMap == null ? List.of() : overlaps(methodMap, modNames);
         return new DiagnosticSection(MixinSection.TITLE, MixinSection.entries(
             "Hyinit" + (version == null ? "" : " " + version), versions, sources, configs, problems, overlaps, note));
-    }
-
-    private static Map<?, ?> applyNanos(Map<String, Object> snapshot) {
-        return snapshot.get("applyNanosBySource") instanceof Map<?, ?> map ? map : Map.of();
-    }
-
-    private static Map<String, Long> offBySettings(Map<String, Object> snapshot) {
-        Map<String, Set<String>> mixins = new LinkedHashMap<>();
-        for (Map<?, ?> skip : maps(snapshot.get("conditionSkips"))) {
-            String source = string(skip.get("source"));
-            if (source != null && "configPlugin".equals(string(skip.get("kind")))) {
-                mixins.computeIfAbsent(source, k -> new LinkedHashSet<>()).add(string(skip.get("mixin")));
-            }
-        }
-        Map<String, Long> out = new LinkedHashMap<>();
-        mixins.forEach((source, off) -> out.put(source, (long) off.size()));
-        return out;
     }
 
     private static Map<String, Long> methodsBySource(Map<String, Map<String, List<Map<String, String>>>> methodMap) {
@@ -332,8 +312,6 @@ final class HytaleMixins {
 
         out.append("Early plugin JARs\n");
         Map<String, Long> methodsBySource = methodsBySource(methodMap);
-        Map<?, ?> applyNanos = applyNanos(snapshot);
-        Map<String, Long> offBySettings = offBySettings(snapshot);
         for (Map<?, ?> s : maps(snapshot.get("sources"))) {
             String file = string(s.get("file"));
             out.append("  ").append(file)
@@ -341,13 +319,6 @@ final class HytaleMixins {
                 .append("  version ").append(text(s.get("version")))
                 .append("  sha256 ").append(text(s.get("sha256")))
                 .append("  methods ").append(methodsBySource.getOrDefault(file, 0L));
-            Long apply = number(applyNanos.get(file));
-            if (apply != null) {
-                out.append("  Mixin apply time ").append(apply / 1_000_000).append(" ms");
-            }
-            if (offBySettings.containsKey(file)) {
-                out.append("  off by the mod's settings ").append(offBySettings.get(file));
-            }
             if (Boolean.TRUE.equals(bool(s.get("mixinsSkipped")))) {
                 out.append("  Mixins skipped");
             }

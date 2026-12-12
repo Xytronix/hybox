@@ -99,7 +99,6 @@ final class HyboxIncidentRenderer {
     private static final int WORLD_PLAYERS = 5;
     private static final int ENTITY_TYPES = 6;
     private static final int MIXIN_ROWS = 10;
-    private static final String MIXIN_APPLY_NOTE = "Mixin apply time is spent once when a class loads, mostly at startup. It is not CPU while the server runs.";
     private static final int TIP_CALLERS = 5;
     private static final int ROW_CHARS = 1800;
     private static final int KEY_TIP_CHARS = 34;
@@ -1124,23 +1123,6 @@ final class HyboxIncidentRenderer {
             p.row(shortMethod(text(at(o, 0))), String.join(", ", patches));
         }
         p.rest(overlaps.size() - MIXIN_ROWS, "more shared method");
-        List<String[]> mods = new ArrayList<>();
-        boolean timed = false;
-        for (JsonElement element : sources) {
-            JsonArray s = array(element);
-            List<String> parts = new ArrayList<>(2);
-            if (present(at(s, 9))) parts.add("Mixin apply time " + millis(number(at(s, 9), 0)));
-            if (present(at(s, 10))) parts.add(count(number(at(s, 10), 0), "Mixin") + " off by the mod's settings");
-            if (parts.isEmpty()) continue;
-            timed |= present(at(s, 9));
-            String plugin = opt(at(s, 1));
-            mods.add(new String[] {plugin.isEmpty() ? text(at(s, 0)) : plugin.substring(plugin.indexOf(':') + 1), String.join(". ", parts) + "."});
-        }
-        if (mods.isEmpty()) return;
-        p.card("Early plugin JARs");
-        if (timed) p.paragraph(MIXIN_APPLY_NOTE);
-        for (String[] mod : mods.subList(0, Math.min(MIXIN_ROWS, mods.size()))) p.row(mod[0], mod[1]);
-        p.rest(mods.size() - MIXIN_ROWS, "more mod");
     }
 
     private static String stackTraceNote(JsonArray problems) {

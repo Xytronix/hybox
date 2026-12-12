@@ -67,12 +67,6 @@ class HytaleMixinsTest {
         assertEquals("Refixes\tcc.irori.refixes.early.mixin.MixinWorld\nRegionManagerMixin\tcom.example.region.mixin.WorldMixin",
             entries.get("Overlap 1 mixins"));
         assertEquals(FakeHyinitDiagnostics.WORLD + ".unload", entries.get("Overlap 2"));
-        assertFalse(entries.containsKey("Source 1 apply time (ns)") || entries.containsKey("Source 1 off by settings"));
-        Map<String, String> current = HytaleMixins.section(FakeHyinitDiagnostics.Overloads.snapshot(),
-            FakeHyinitDiagnostics.methodMap(true), null).entries();
-        assertEquals("221289712", current.get("Source 1 apply time (ns)"));
-        assertEquals("2", current.get("Source 1 off by settings"));
-        assertFalse(current.containsKey("Source 2 apply time (ns)") || current.containsKey("Source 2 off by settings"));
         assertFalse(HytaleMixins.section(FakeHyinitDiagnostics.snapshot(), FakeHyinitDiagnostics.methodMap(true), null)
             .entries().containsKey("Overlap 2"));
     }
@@ -167,11 +161,9 @@ class HytaleMixinsTest {
         assertTrue(text.contains("Columns: method, kind, Mixin, config, JAR\n"), text);
         assertTrue(text.contains("  handler$zej000$refixesjar$refixes$tick  merged  cc.irori.refixes.early.mixin.MixinWorld"
             + "  refixes.mixins.json  refixes-0.6.1.jar\n"), text);
-        assertFalse(text.contains("Mixin apply time") || text.contains("off by the mod's settings"), text);
         String overloads = HytaleMixins.methodMapText(FakeHyinitDiagnostics.Overloads.snapshot(),
             FakeHyinitDiagnostics.methodMap(true));
-        assertTrue(overloads.contains("  methods 5  Mixin apply time 221 ms  off by the mod's settings 2  configs refixes.mixins.json\n"),
-            overloads);
+        assertTrue(overloads.contains("  methods 5  configs refixes.mixins.json\n"), overloads);
         assertTrue(overloads.contains("RegionManagerMixin-1.5.0.jar  plugin Example:RegionManagerMixin  version 1.5.0  sha256 ?"
             + "  methods 2  configs region_manager.mixins.json\n"), overloads);
         assertTrue(overloads.contains("Columns: method, kind, Mixin, config, JAR, descriptor, lines\n"), overloads);

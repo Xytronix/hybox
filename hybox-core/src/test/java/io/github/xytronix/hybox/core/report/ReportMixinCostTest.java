@@ -46,7 +46,7 @@ class ReportMixinCostTest {
     }
 
     private static MixinSection.Source source(String file, String pluginId) {
-        return new MixinSection.Source(file, pluginId, null, null, List.of(), pluginId != null, false, null, 1L, null, null);
+        return new MixinSection.Source(file, pluginId, null, null, List.of(), pluginId != null, false, null, 1L);
     }
 
     @Test

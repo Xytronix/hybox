@@ -127,23 +127,7 @@ public final class FakeHyinitDiagnostics {
         }
 
         public static Map<String, Object> snapshot() {
-            Map<String, Object> out = FakeHyinitDiagnostics.snapshot();
-            out.put("applyNanosBySource", Map.of(REFIXES, 221_289_712L, "Hyinit-0.5.0.jar", 29_034_756L));
-            out.put("conditionSkips", List.of(skip("a.MixinA", null, "configPlugin"), skip("a.MixinB", null, "configPlugin"),
-                skip("a.MixinB", null, "configPlugin"), skip("a.MixinC", "onTick", "condition"),
-                skip("a.MixinD", null, "requirement")));
-            return out;
-        }
-
-        private static Map<String, Object> skip(String mixin, String method, String kind) {
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("mixin", mixin);
-            out.put("method", method);
-            out.put("field", null);
-            out.put("source", REFIXES);
-            out.put("kind", kind);
-            out.put("condition", kind.equals("configPlugin") ? "config plugin a.Plugin" : "@IfHytale >=0.8.0");
-            return out;
+            return FakeHyinitDiagnostics.snapshot();
         }
 
         public static List<Map<String, String>> mixinsFor(String className, String methodName, String descriptor) {

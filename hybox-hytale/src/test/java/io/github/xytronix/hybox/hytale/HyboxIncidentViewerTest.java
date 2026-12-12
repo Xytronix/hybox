@@ -121,29 +121,6 @@ class HyboxIncidentViewerTest {
     }
 
     @Test
-    void mixinApplyTimeAndMixinsOffBySettingsShowPerModOnlyWhenHyinitGivesThem() throws Exception {
-        JsonObject data = fixture();
-        String head = "{\"bootstrapper\":\"Hyinit 0.5.0\",\"configs\":[],\"conflicts\":null,\"hyinit\":{\"version\":\"0.5.0\"},"
-            + "\"overlaps\":[],\"note\":null,\"problems\":[],\"sources\":[";
-        data.add("mixins", JsonParser.parseString(head
-            + "[\"refixes-0.6.1.jar\",\"IroriPowered:Refixes\",\"0.6.1\",null,[],true,false,null,742,221.3,67],"
-            + "[\"late.jar\",null,null,null,[],true,false,null,0,null,1],"
-            + "[\"plain.jar\",null,null,null,[],true,false,null,3,null,null]]}"));
-        String shown = renderText(IncidentModel.load(bundle(data, "")), "mixins");
-
-        assertTrue(shown.contains("Mixin apply time is spent once when a class loads, mostly at startup."
-            + " It is not CPU while the server runs."), shown);
-        assertTrue(shown.contains("\"Refixes\"") && shown.contains("Mixin apply time 221.3 ms. 67 Mixins off by the mod's settings."), shown);
-        assertTrue(shown.contains("\"late.jar\"") && shown.contains("\"1 Mixin off by the mod's settings.\""), shown);
-        assertFalse(shown.contains("plain.jar"), shown);
-
-        data.add("mixins", JsonParser.parseString(head + "[\"refixes-0.6.1.jar\",\"IroriPowered:Refixes\",\"0.6.1\",null,[],true,"
-            + "false,null,742]]}"));
-        String old = renderText(IncidentModel.load(bundle(data, "")), "mixins");
-        assertFalse(old.contains("Early plugin JARs") || old.contains("Mixin apply time") || old.contains("settings"), old);
-    }
-
-    @Test
     void cpuMemoryAndEngineFitOneScreen() throws Exception {
         JsonObject data = fixture();
         IncidentModel model = IncidentModel.load(bundle(data, ""));
