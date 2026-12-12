@@ -230,8 +230,7 @@ final class HytaleMixins {
         Map<String, FrameLabels.Label> cache = new ConcurrentHashMap<>();
         AtomicReference<Map<String, String>> names = new AtomicReference<>();
         return (className, methodName, descriptor, line) -> {
-            String overload = !reader.knowsOverloads() ? "" : descriptor != null ? descriptor
-                : line > 0 ? Integer.toString(line) : "";
+            String overload = descriptor != null ? descriptor : line > 0 ? Integer.toString(line) : "";
             String key = className + '#' + methodName + '#' + overload;
             FrameLabels.Label cached = cache.get(key);
             if (cached != null) {

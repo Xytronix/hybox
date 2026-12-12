@@ -24,16 +24,18 @@ class HytaleMixinsTest {
     Path directory;
 
     @Test
-    void readerFindsTheApiAndTreatsMissingOrFailingApisAsAbsent() {
-        HyinitReader reader = HyinitReader.load(LOADER, FakeHyinitDiagnostics.class.getName());
+    void readerFindsTheApiAndTreatsMissingOldOrFailingApisAsAbsent() {
+        HyinitReader reader = HyinitReader.load(LOADER, FakeHyinitDiagnostics.Overloads.class.getName());
         assertTrue(reader.present());
         assertEquals("0.3.1", reader.snapshot().get("hyinitVersion"));
-        assertFalse(reader.knowsOverloads());
-        assertEquals(2, reader.mixinsFor(FakeHyinitDiagnostics.WORLD, "tick", "(I)V").size());
-        HyinitReader overloads = HyinitReader.load(LOADER, FakeHyinitDiagnostics.Overloads.class.getName());
-        assertTrue(overloads.knowsOverloads());
-        assertEquals(2, overloads.mixinsFor(FakeHyinitDiagnostics.WORLD, "tick", null).size());
-        assertEquals(List.of(), overloads.mixinsFor(FakeHyinitDiagnostics.WORLD, "tick", "(I)V"));
+        assertEquals(2, reader.mixinsFor(FakeHyinitDiagnostics.WORLD, "tick", null).size());
+        assertEquals(List.of(), reader.mixinsFor(FakeHyinitDiagnostics.WORLD, "tick", "(I)V"));
+
+        HyinitReader old = HyinitReader.load(LOADER, FakeHyinitDiagnostics.class.getName());
+        assertFalse(old.present());
+        assertTrue(old.classMissing());
+        assertNull(old.snapshot());
+        assertNull(HytaleMixins.labels(old));
 
         HyinitReader missing = HyinitReader.load(LOADER, "cc.irori.hyinit.shared.Missing");
         assertFalse(missing.present());
@@ -77,7 +79,7 @@ class HytaleMixinsTest {
 
     @Test
     void labelsNameTheModAndMixinAndSayChangedForOriginalMethods() {
-        HyinitReader reader = HyinitReader.load(LOADER, FakeHyinitDiagnostics.class.getName());
+        HyinitReader reader = HyinitReader.load(LOADER, FakeHyinitDiagnostics.Overloads.class.getName());
         FrameLabels.Source labels = HytaleMixins.labels(reader);
 
         FrameLabels.Label changed = labels.label("com.hypixel.hytale.server.core.universe.world.World", "tick", null, 0);
@@ -125,11 +127,6 @@ class HytaleMixinsTest {
         assertEquals("changed by Mixin from Refixes (MixinChunk)", exact.label(CHUNK, "load$mixinextras$wrapped$3", "()V", 0).text());
         assertEquals("changed by Mixin from Refixes (MixinChunk)",
             exact.label(CHUNK, "mixinextras$bridge$load$mixinextras$wrapped$3$4", "([Ljava/lang/Object;)Ljava/lang/Void;", 0).text());
-
-        FrameLabels.Source byName = HytaleMixins.labels(HyinitReader.load(LOADER, FakeHyinitDiagnostics.class.getName()));
-
-        assertEquals(BY_BOTH, text(byName, "unload", "(I)V", 0));
-        assertEquals(BY_BOTH, text(byName, "unload", null, 215));
     }
 
     private static Path record(Path file, Runnable work) throws Exception {
@@ -150,16 +147,13 @@ class HytaleMixinsTest {
     }
 
     @Test
-    void samplesInAnOverloadNoMixinTouchedAreNotMixinCostUnlessHyinitOnlyGivesNames() throws Exception {
+    void samplesInAnOverloadNoMixinTouchedAreNotMixinCost() throws Exception {
         Path untouched = record(directory.resolve("untouched.jfr"), () -> FakeHyinitDiagnostics.MixinOverloads.work(600, 1));
         Path added = record(directory.resolve("added.jfr"), () -> FakeHyinitDiagnostics.MixinOverloads.work(600));
         try {
             FrameLabels.install(HytaleMixins.labels(HyinitReader.load(LOADER, FakeHyinitDiagnostics.Overloads.class.getName())));
             assertNull(JfrTimeline.parse(untouched).mixinCost());
             assertTrue(ownSamples(added) > 0);
-
-            FrameLabels.install(HytaleMixins.labels(HyinitReader.load(LOADER, FakeHyinitDiagnostics.class.getName())));
-            assertTrue(ownSamples(untouched) > 0);
         } finally {
             FrameLabels.install(null);
         }

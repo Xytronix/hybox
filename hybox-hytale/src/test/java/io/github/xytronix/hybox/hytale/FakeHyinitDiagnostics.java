@@ -146,10 +146,6 @@ public final class FakeHyinitDiagnostics {
             return out;
         }
 
-        public static List<Map<String, String>> mixinsFor(String className, String methodName) {
-            return mixinsFor(className, methodName, null);
-        }
-
         public static List<Map<String, String>> mixinsFor(String className, String methodName, String descriptor) {
             Map<String, List<Map<String, String>>> methods = methodMap().get(className.replace('/', '.'));
             List<Map<String, String>> entries = methods == null ? List.of() : methods.getOrDefault(methodName, List.of());
@@ -186,7 +182,7 @@ public final class FakeHyinitDiagnostics {
             throw new IllegalStateException("broken");
         }
 
-        public static List<Map<String, String>> mixinsFor(String className, String methodName) {
+        public static List<Map<String, String>> mixinsFor(String className, String methodName, String descriptor) {
             throw new IllegalStateException("broken");
         }
 
