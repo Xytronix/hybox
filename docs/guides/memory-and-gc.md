@@ -4,51 +4,45 @@ order: 3
 published: true
 ---
 
-Most memory questions come down to one choice: add RAM, or fix what uses it. This page shows how to tell from a Hybox report. Linked words are explained under [Terms](/mod/hybox/reading-a-report#terms).
-
 ## Heap goes up and down
 
-The [heap](/mod/hybox/reading-a-report#heap) climbs as the server allocates and drops when GC runs. The [Java 25 GC Tuning Guide](https://docs.oracle.com/en/java/javase/25/gctuning/) explains how the collectors work. The [post-GC floor](/mod/hybox/reading-a-report#post-gc-floor), which Hybox shows as the lowest heap use in the window, says what the server keeps.
+Check the [post-GC floor](/mod/hybox/reading-a-report#post-gc-floor), not just the peak. Hybox shows the lowest heap use in the recording.
 
 | Peak | Floor | Max | What it means |
 | --- | --- | --- | --- |
-| 5.6 GiB | 2.1 GiB | 6 GiB | Fine. GC has plenty of room. |
-| 5.9 GiB | 5.3 GiB | 6 GiB | Tight. GC runs often and frees little. Pauses get longer. |
+| 5.6 GiB | 2.1 GiB | 6 GiB | Plenty of room |
+| 5.9 GiB | 5.3 GiB | 6 GiB | Little room, frequent GC and longer pauses |
 
 ## GC pauses
 
-At 30 [TPS](/mod/hybox/reading-a-report#tps) a [tick](/mod/hybox/reading-a-report#tick) has a [budget](/mod/hybox/reading-a-report#tick-budget) of 33.3 ms, so a 50 ms [GC pause](/mod/hybox/reading-a-report#gc-pause) costs more than one tick in every world at once.
+A 50 ms [GC pause](/mod/hybox/reading-a-report#gc-pause) costs every world more than one tick at 30 TPS.
 
-- **Few long pauses with a high floor**: the heap is too full. GC works hard to find free space.
-- **Many short pauses with a low floor**: something allocates too fast. This is [allocation churn](/mod/hybox/reading-a-report#allocation-churn). The heap is not full, but GC runs all the time.
+- **Few long pauses, high floor:** the heap is too full.
+- **Many short pauses, low floor:** check for [allocation churn](/mod/hybox/reading-a-report#allocation-churn).
 
 ## When more RAM helps
 
-Raise [`-Xmx`](/mod/hybox/reading-a-report#xmx) when all of these are true:
+Raise `-Xmx` only if all three apply:
 
-- The floor is high and flat, such as 5.3 of 6 GiB, and it stays there over days.
-- The load grew to match, such as more players or more loaded chunks.
-- The machine has free RAM for it. Keep `-Xmx` well below the free RAM.
+- The floor stays high and flat for days.
+- Load grew, for example with more players or chunks.
+- The machine has enough free RAM to keep `-Xmx` well below it.
 
-In a container, keep `-Xmx` at about 75% of the container limit. Java needs memory outside the heap too. Diagnosis warns when `-Xmx` is over 90% of the limit, because the container can kill the server.
+In containers, aim for about 75% of the memory limit. Diagnosis warns above 90%. The container can kill the server.
 
 ## When more RAM does not help
 
-| Situation | How it shows | Why RAM does not fix it |
-| --- | --- | --- |
-| [Leak](/mod/hybox/reading-a-report#leak) | The floor climbs and never comes back down | A bigger heap only delays the crash |
-| Allocation churn | High [allocation rate](/mod/hybox/reading-a-report#allocation-rate), low floor, many short pauses | The heap was never full. GC keeps running as often |
-| No free RAM on the machine | [Swap](/mod/hybox/reading-a-report#swap) traffic, [RSS](/mod/hybox/reading-a-report#rss) at 80% or more of RAM | A bigger heap pushes more into swap |
-
-Swap is worse than a full heap. When part of the heap sits in swap, GC has to read it back from disk, and every thread waits for it.
+| Symptom | Risk of raising `-Xmx` |
+| --- | --- |
+| Floor keeps rising | A bigger heap only delays a [leak](/mod/hybox/reading-a-report#leak) crash. |
+| High [allocation rate](/mod/hybox/reading-a-report#allocation-rate), low floor | Frequent pauses continue. |
+| [Swap](/mod/hybox/reading-a-report#swap) traffic and [RSS](/mod/hybox/reading-a-report#rss) at 80% of RAM or more | More swapping can stall the entire server on disk reads. |
 
 ## Leaks
 
-1. Run `/hybox trend --days=7` and look at the heap chart. It needs `Metrics.Enabled`, on by default. A leak shows as low points that rise day after day.
-2. Run `/hybox profile memory --minutes=30` while the heap climbs. It records more allocation samples and, when it ends, the chain of references that keeps each long-lived object alive.
-3. Open Long-lived allocations in the new bundle. The path to the GC root names the field and the mod that holds the object.
-4. Send the bundle to that mod's author. See [Sharing a bundle](/mod/hybox/using-hybox#sharing-a-bundle).
+1. Run `/hybox trend --days=7` with `Metrics.Enabled` on, the default. Look for daily rises in the heap chart's low points.
+2. Run `/hybox profile memory --minutes=30` while usage climbs. **Saving during a memory profile or ending it pauses the server for up to 1 second.** `/hybox histogram` can pause it for several seconds.
+3. Open **Long-lived allocations** in the bundle. Follow the path to the GC root to find the field and mod keeping each object alive.
+4. [Share the bundle](/mod/hybox/using-hybox#sharing-a-bundle) with the mod author.
 
-The end of a memory profile pauses the server for up to about 1 second while Java walks the heap. `/hybox histogram` also pauses the server, often for seconds.
-
-See [Memory](/mod/hybox/reading-a-report#memory) and [CPU and memory by mod](/mod/hybox/reading-a-report#cpu-and-memory-by-mod) for every field.
+See [Memory](/mod/hybox/reading-a-report#memory) and [CPU and memory by mod](/mod/hybox/reading-a-report#cpu-and-memory-by-mod) for report fields.

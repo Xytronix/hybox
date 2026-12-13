@@ -4,257 +4,272 @@ order: 3
 published: true
 ---
 
-`report.html` opens on the incident: what fired, when, and in which world. This page explains what the report does not say on screen.
+`report.html` opens with the trigger, time and world. Check the four numbers below the headline. Orange or red means:
 
-Under the headline is a row of four numbers: tick time, TPS, CPU and heap. A number turns red or orange only at its target: tick time at or over 33.3 ms, TPS under 90% of 30, machine CPU at 90% or more, or heap at 90% or more of its maximum. Tick time and TPS describe the incident world. If that world stayed at or above 90% of the target while another world averaged at least 1 TPS lower and fell under it, they describe that other world and the label names it, for example "TPS in default".
+| Number | Warning |
+| --- | --- |
+| Tick time | At least the tick budget, 33.3 ms at 30 TPS |
+| TPS | Below 90% of target, meaning under 27 at 30 TPS |
+| Machine CPU | At least 90% |
+| Heap | At least 90% of maximum |
+
+Tick time and TPS normally describe the incident world. If it held at least 90% of target, check the label. Hybox names a slower world instead if it fell below 90% and averaged at least 1 TPS less, for example "TPS in default".
 
 ## Sharing a report
 
-The header shows the size of the incident zip. Copy summary copies a short text that fits one Discord message: the headline, the four numbers, the diagnosis and the three mods that used the most CPU in their own code. Copy full report as text, at the foot of the sidebar, copies the whole report for a GitHub issue.
+The header shows the zip size. **Copy summary** fits the headline, four numbers, diagnosis and three mods with the highest own CPU cost into one Discord message. For GitHub issues, use **Copy full report as text** at the bottom of the sidebar.
 
 ## Diagnosis
 
-Diagnosis comes right after the number row. For an automatic incident it names one cause, with up to two lines on why and up to three next steps. Every other finding is one line under Other findings, folded until you open it. A manual capture or profile has no cause. It lists up to three notable findings instead, or says that nothing crossed a threshold.
+The report and in-game Diagnosis tab show one cause for an automatic incident, up to two lines of evidence and three next steps. Expand **Other findings** for the rest. Manual captures and profiles list up to three findings instead, or say none crossed a threshold.
 
-The cause carries how sure Hybox is: clear, likely, or no clear cause. With no clear cause the line names the two strongest signals, and the next step is to capture the next freeze with `/hybox profile lag`. The game shows the same diagnosis in its Diagnosis tab.
+Confidence is clear, likely or no clear cause. If unclear, check the two strongest signals and record the next freeze with `/hybox profile lag`.
 
-Hybox tries the rules for the trigger in order and stops at the first that fits:
+Hybox takes the first match in each list. If none fits a freeze or slow ticks, there's no clear cause.
 
-| Trigger | Rules, first match wins |
+**Freeze**
+
+1. GC pauses cover at least half the freeze.
+2. A deadlock was detected.
+3. One method accounts for at least 20 world thread CPU samples and at least half that thread's samples during the freeze. The thread's run loop doesn't qualify.
+4. The world thread waited on a lock for at least half the freeze.
+5. The process got no CPU. No thread had a CPU sample during the freeze, or load reached 2 per core.
+
+**Slow ticks**
+
+1. GC pauses cover at least half the worst tick.
+2. One engine system or a mod's own world thread code used at least 30% of the tick budget over the last minute. Diagnosis can single out a spike, such as "One WorldConfigSaveSystem tick took 4 s".
+3. Chunk generation or loading reached 5 times its average at the worst tick.
+4. Machine CPU reached 90%, swap traffic reached 256 MiB or load reached 2 per core.
+
+**GC or heap pressure**: a mod's own code allocated at least 10% of sampled memory. Otherwise Diagnosis names the engine subsystem that allocated most.
+
+Select the "i" for measurements and thresholds, such as "Pauses shown from 50 ms, total GC time from 5%." Hover or focus dotted words for definitions and links to [Terms](#terms).
+
+Sample-based findings need 300 CPU or allocation samples. Mod findings count only [own code](#cpu-and-memory-by-mod). They exclude Hytale, the JDK and work after the trigger marked "Hybox, this capture".
+
+| Other finding | When it appears |
 | --- | --- |
-| Freeze | 1. GC pauses cover 50% or more of the freeze. 2. Java found a deadlock. 3. The world thread was running: one method that is not a thread's run loop has 20 or more of the world thread's CPU samples in the freeze and at least half of them. 4. The world thread waited on a lock for 50% or more of the freeze. 5. The process got no CPU: no CPU sample from any thread during the freeze, or a load average of 2 or more per core. 6. No clear cause. |
-| Slow ticks | 1. GC pauses take 50% or more of the worst tick. 2. One engine system, or one mod's own code on the world thread, takes 30% or more of the tick budget over the last minute. For a single very slow tick Diagnosis names that tick, such as "One WorldConfigSaveSystem tick took 4 s". 3. Chunk generation or loading jumps to 5 times its average at the worst tick. 4. The machine is short of CPU at 90% or more, of RAM with 256 MiB or more through swap, or of cores at a load of 2 or more per core. 5. No clear cause. |
-| GC or heap pressure | The mod whose own code allocated 10% or more of the sampled memory, or else the engine subsystem that allocated the most. |
+| TPS dip | Lowest TPS below 90% of target |
+| GC pause during the freeze | A pause overlaps the stall, counting from 1 s before it, or the worst tick's interval. |
+| Lock wait during the freeze | World thread lock waits cover at least half its stall or worst tick interval. |
+| Swap | At least 256 MiB moved between RAM and swap on Linux, or that much growth in swap use elsewhere |
+| Load average | One-minute load of at least 2 per core at capture |
+| Slow file operation | Read or write of at least 250 ms, with file name and kind but no folder |
+| Disk nearly full | Under 5% or 2 GiB free on the server disk |
+| World CPU share | Over half the CPU samples across one world's threads unless only that world has players |
+| Most sampled method | At least 10% of CPU samples unless the top method is a thread's run loop |
+| Mod CPU | At least 10% of CPU samples |
+| Mod allocation | At least 10% of sampled memory |
+| GC pauses | A pause of at least 50 ms or at least 5% of time in pauses |
+| Machine CPU | Average of at least 90% |
+| Server memory (RSS) | At least 80% of machine RAM or the container limit |
+| Heap | Peak of at least 90% of maximum |
+| Post-GC floor | Rise of at least 10% of the heap limit from first to last third, ending at 50% or more |
+| Exceptions | More than 5 times the average in one interval near the end |
+| Heap limit | Over 90% of container memory |
 
-A small "i" after a line shows its threshold and how it was measured, for example "Pauses shown from 50 ms, total GC time from 5%." for GC pauses. Words with a dotted underline explain themselves on hover or keyboard focus and link to [Terms](#terms).
-
-Lines that count CPU samples need at least 300 of them, or 300 allocation samples for memory. Mod lines use only the mod's [own code](#cpu-and-memory-by-mod). Hytale, the JDK and Hybox's work for a capture after its trigger, shown as "Hybox, this capture" in the tables, never get one.
-
-Other findings only appear above a threshold:
-
-| Line | Shown when |
-| --- | --- |
-| TPS dip | The lowest TPS was under 90% of the target, 27 at 30 TPS. |
-| GC pause during the freeze | A GC pause overlaps a heartbeat stall, counted from 1 s before it, or the interval of the worst tick. |
-| Lock wait during the freeze | A world thread waited on locks for 50% or more of its world's heartbeat stall, or of the interval of the worst tick. Only waits of 500 ms or more count. Time inside a GC pause does not count. |
-| Swap | On Linux, the machine moved 256 MiB or more between RAM and swap in the window. On other systems, swap in use grew by 256 MiB or more in the window. |
-| Load average | The 1-minute load average at capture was 2 or more per core. |
-| Slow file operation | One file read or write took 250 ms or more. The line names the file and its kind, never the folder. |
-| Disk nearly full | The server disk had under 5% or under 2 GiB free. |
-| World CPU share | One world used more than 50% of the CPU samples, counting every thread of that world. Left out when that world is the only one with players. |
-| Most sampled method | One method was in 10% or more of the CPU samples. No line when the top method is a thread's run loop, such as `TickingThread.run`. |
-| Mod CPU | One mod's own code ran in 10% or more of the CPU samples. |
-| Mod allocation | One mod's own code allocated 10% or more of the sampled memory. |
-| GC pauses | The longest pause was 50 ms or more, or GC pauses took 5% or more of the time. |
-| Machine CPU | The machine's CPU averaged 90% or more. |
-| Server memory (RSS) | The server process held 80% or more of the machine RAM or container limit. |
-| Heap | The heap peaked at 90% or more of its maximum. |
-| Post-GC floor | The heap left after GC rose by 10% of the heap limit or more between the first and last third of the window, and ended at half the limit or more. |
-| Exceptions | One interval near the end had more than 5 times the average number of exceptions. |
-| Heap limit | `-Xmx` is more than 90% of the container memory limit. |
-
-Some lines have no threshold because they are facts: deadlocked or blocked threads, mods built for another Hytale version and Mixin errors. The code that allocated the most memory only shows next to a GC or heap line.
+Only lock waits of at least 500 ms count. Time in GC pauses doesn't count. Deadlocks, blocked threads, mods built for another Hytale version and Mixin errors need no threshold. The top allocator appears only beside a GC or heap finding.
 
 ### Compared with history
 
-Diagnosis compares each bundle with this server's past.
-
-- Usual for this server: with `Metrics.Enabled` on, the comparison table adds the usual value for this time of day over the last 7 days. A value is marked unusual when the incident is 25% or more past it. The column needs this time of day on 3 of the last 7 days. Until then the report says "Not enough history yet".
-- Similar incidents: earlier bundles still in `incidents/` with the same trigger, or the same world for freezes, slow ticks and world failures, counted for the last 7 and 30 days. Manual captures are left out.
+- **Usual for this server** needs `Metrics.Enabled` and samples at this time on 3 of the last 7 days. Until then you'll see "Not enough history yet". A value at least 25% past normal is unusual.
+- **Similar incidents** counts bundles in `incidents/` over 7 and 30 days, excluding manual captures. It matches the trigger, or the world for freezes, slow ticks and world failures.
 
 ## Tick time and TPS
 
-Read the average tick time for steady lag and the worst tick for freezes. [TPS and tick time](/mod/hybox/tps-and-tick-time) explains both. The tick chart draws the slowest tick of each interval as a lighter line, the 33.3 ms budget as a dashed line, and the TPS chart draws the 30 TPS target. When the number row moved to the slowest world, the tick chart becomes "Tick time by world", with a line for that world and one for the incident world. Charts whose value never changed in the whole window sit behind one "charts without change" line that names each value, for example "GC pause: 0 ms the whole time."
+Check [average tick time for steady lag and the worst tick for freezes](/mod/hybox/tps-and-tick-time). The lighter line shows each interval's worst tick. The dashed line marks the budget. The TPS chart marks the target. When the headline switches worlds, "Tick time by world" compares both.
 
 ## Charts
 
-Hover a chart to see the values at that time. Click to keep them open with the full text of every event, the four numbers at that moment and Busiest code here: the three methods with the most CPU samples in the 5 seconds around that point, each with its share and mod. With fewer than 20 samples the report says so. Drag across a chart to zoom in and double-click to zoom out. Zoom to ±30 s shows one minute around a point. Keys act on the chart under the pointer: + and - zoom, 0 shows the whole window, the arrow keys move through time and Enter keeps the values open.
+- Hover for values. Click or press Enter to pin them, event details and the four headline numbers. **Busiest code here** shows the top three methods by CPU share and mod within a 5-second window. The report flags fewer than 20 samples.
+- Drag to zoom in, double-click to zoom out or use **Zoom to ±30 s**. Under the pointer, `+` and `-` zoom, `0` resets and arrow keys move through time.
+- The event row counts events by kind. Turn off a kind to hide it across all charts.
+- Constant values appear as text in reports, trends and in game. Expand "charts without change" for entries like "GC pause: 0 ms the whole time."
 
-The event row lists each kind of event with its count. Turn one kind off to hide its lines on every chart.
+Charts start at zero. TPS tops out 15% above target. Other linear charts fit the peak unless it exceeds twice the scale limit. The limit is the higher of 1.5 times the 98th percentile and 15% above budget or target. Off-scale peaks cap the chart at that limit. A triangle marks each peak with one label such as "117.2 ms off scale". Hover for the actual value.
 
-Every chart starts at 0. Its top follows the highest value, so a spike is drawn to scale, as long as that value is at most twice the limit. The limit is one and a half times the 98th percentile, or 15% above the budget or target line when that is higher. Only a value above twice the limit is cut off. The top then sits at the limit, the value gets a small triangle and it is named once, for example "117.2 ms off scale". The TPS chart always tops out 15% above its target. The tooltip always shows the real value.
+Tick time, GC pause, allocation rate, network, heap, loaded chunks and sections and queued packets switch to "log scale" when the peak reaches 100 times the median positive value. Nothing is clipped. Grid lines follow 1, 2 and 5 in each decade. Zero stays at the bottom and the budget keeps its value. Use **Linear** or **Log** in `report.html` and `trend-report.html` to override the automatic choice. In game it's automatic. TPS, CPU, shares, player and entity counts stay linear.
 
-Tick time, GC pause, allocation rate, network, heap, loaded chunks and sections and queued packets switch to a log scale when the highest value is at least 100 times the median of the values above 0. A 2000 ms freeze next to 5 ms ticks then fits with nothing cut off. Grid lines sit at 1, 2 and 5 in each decade, the budget line stays at its value, values of 0 sit on the bottom line and the axis says "log scale" next to the unit. TPS, CPU, shares, players online and entity counts always use a linear scale. In `report.html` and `trend-report.html` each of these charts has a Linear and Log switch that starts on the automatic choice. In game the choice is always automatic.
-
-A chart whose value stays the same is shown as one line of text instead, for example "Players online: 1 the whole time." This applies in game and in `trend-report.html`.
-
-Worlds lists the view radius, hot radius and loaded sections of each world, and Top players by loaded sections names up to five masked players per world.
+**Worlds** lists view radius, hot radius, loaded sections and up to five masked players with the most loaded sections per world.
 
 ## System
 
-Java version, architecture, processor and operating system come from the recording, not from the machine that built the report. A bundle rebuilt after a crash leaves out load average, open files, CPU affinity, stall times and container memory, because they would describe the restart, not the incident.
+Java version, architecture, processor and OS describe the recording machine. Crash recovery omits restart data: load average, open files, CPU affinity, stall times and container memory.
 
 ## Captured diagnostics
 
-Captured diagnostics holds the stalled thread, Thread states and other cards from the moment of capture. Heartbeats names each world that was a second or more late. Thread progress lists a thread only when it should have moved and did not.
+Check the stalled thread and **Thread states** at capture. **Heartbeats** lists worlds at least 1 s late. **Thread progress** lists threads that should have advanced but didn't.
 
 ## Baseline and incident
 
-The Baseline table compares two windows. Baseline is the first 90% of the recording. Incident is from just before the marker to the end. A change of 5% or more in the direction that hurts is marked worse. TPS and disk free hurt when they drop, the rest when they rise. Players, chunks generated, chunks loaded and network traffic are never marked, and nothing is marked better.
+Baseline covers the first 90% of the recording. Incident starts just before the marker and runs to the end. Changes of at least 5% count as worse when TPS or free disk space falls or other values rise. Players, chunks generated or loaded and network traffic get no rating. Nothing is marked better.
 
 ## CPU samples
 
-A [CPU sample](#cpu-sample) notes the method a running thread is in, taken at a fixed interval. Threads that wait or are blocked use no CPU, so they rarely appear in the method table or CPU by thread. Thread states shows them. CPU & load has CPU by engine subsystem, by mod and by thread.
+**CPU & load** groups [samples](#cpu-sample) by engine subsystem, mod and thread. Check **Thread states** for blocked or waiting threads. Each world counts its world, chunk lighting and world map threads. The rest are [Not tied to one world](#not-tied-to-one-world).
 
-A world's CPU counts the threads Hytale runs for that world: its world thread, its chunk lighting thread and its world map thread. Every other thread is listed as "Not tied to one world".
-
-The flame graph shows where the CPU samples were spent. [Flame Graphs](https://www.brendangregg.com/flamegraphs.html) explains how to read one. Click a box to zoom into it. Top methods as a table, under the graph, lists the most sampled methods.
-
-Engine systems shows the time Hytale measured for each engine system per tick. This is exact time, not sampling, and includes time spent waiting on locks and disk. The share of the 33.3 ms tick shows which system costs the most.
+Click a [flame graph](https://www.brendangregg.com/flamegraphs.html) box to zoom. **Top methods as a table** ranks methods by samples. **Engine systems** shows exact time per tick and budget share, including lock and disk waits.
 
 ## Lock waits
 
-Lock waits in CPU & load lists waits of 500 ms or more for a lock that another thread held: `synchronized` blocks, `ReentrantLock`, `ReentrantReadWriteLock` and `StampedLock`. For world threads it also lists waits for other work, such as a future. Rows show the thread, the lock, the total wait, the number of waits and the code that waited with its mod, by the same rule as self in CPU by mod. It covers the whole window, not only the moment of capture.
+**CPU & load** lists lock waits of at least 500 ms across the recording. For world threads it includes waits for other work too. Rows show thread, lock, total time, count, waiting code and its mod.
 
 ## CPU and memory by mod
 
-Each mod shows one number, its cost: time or memory in the mod's own code, including the JDK and library calls it makes. Hovering the number, or opening Advanced under the table, gives one sentence on how often the mod's code was in the call chain, for example "Refixes code was in the call chain of 29.7% of samples, mostly Hytale's indexed storage chunk saver that runs through its code. This is not its cost." A Mixin wrapper around a thread's whole run loop, such as Refixes around `TickingThread.run`, does not count there. The line under a mod names the method its own code ran in. Rows are sorted by cost, and rows under 0.05% are left out.
+Rank mods by **own share**. It includes library and JDK calls but excludes engine work. Rows below 0.05% are hidden. Each row names the method and threads. Unmatched code appears by package. A matching plugin package gets credit, and Hyinit appears as the loader.
 
-Code that no plugin class loader ran is shown by its package, such as `cc.irori.refixes`. Hybox gives it to a plugin when that plugin's main class is in the same package, and shows Hyinit's own package as Hyinit, the loader. The line under a mod also names the threads its own code ran on.
+Hover or open **Advanced** for call-chain share. It excludes wrappers around a thread's whole run loop. For example: "Refixes code was in the call chain of 29.7% of samples, mostly Hytale's indexed storage chunk saver that runs through its code. This is not its cost."
 
 ## Mixin code by mod
 
-With Hyinit 0.5.0 or newer, Mixin code by mod shows the world thread CPU of each early plugin JAR whose Mixins changed Hytale's code. It sits next to CPU by mod, which covers the code a mod runs as a normal plugin on every thread. Each column is a share of the world thread samples in the recording, and with fewer than 300 world thread samples the columns show sample counts instead:
+With Hyinit, each early plugin JAR gets a share of world thread CPU samples. Below 300 samples, read counts instead of percentages.
 
-- **Own Mixin code** is the cost. The sample ran in code the JAR's Mixins added to Hytale, such as an injector handler or a lambda from a Mixin, in a class of the same JAR that code called, or in JDK and library code they called. A class counts as the JAR's own when it shares the root package of the JAR's Mixins and no plugin class loader ran it.
-- **Started by it, at most** adds the Hytale code that Mixin code called, up to the point where it hands back to the original method it wrapped. It is at most what the mod costs, because a `@Redirect` also counts the call it replaced, which would run without the mod too.
-- **On the stack** counts samples where any method the JAR's Mixins changed or added was on the stack. A mod that wraps `TickingThread.run` is on every world thread stack, so this shows where its hooks sit, not what it costs.
+| Column | Meaning |
+| --- | --- |
+| Own Mixin code | Cost of added code, its own helpers and their JDK and library calls |
+| Started by it, at most | Upper bound including engine work it called, even work that would run anyway |
+| On the stack | Any added or changed method in the call chain, not a cost |
 
-Advanced under each mod lists its five busiest Mixin methods and the changed Hytale methods it was seen in. Classes that the JAR loads as normal plugin code are not counted here, they are in CPU by mod. A sample counts for a mod only in the overload its Mixins changed. Mixin code that ran on common pool threads has its own table below the first one, with the same columns as shares of the common pool samples. Hytale runs parallel entity ticking and chunk saving there, so it is not world thread time and does not add to the first table. On Hytale 0.8 a third table shows Mixin code on the threads of the server work pool, named `WorkPool-1` and up. Hytale 0.8 runs heavy work such as world generation there. It is not world thread time either and has the same columns as shares of the work pool samples. Each of these tables is absent when no Mixin code ran on its threads. Other threads are not counted. The copied summary and the in-game CPU page show the own share, and the in-game page adds the other two with the same wording and one line per mod for the common pool and for the work pool. Without Hyinit the section is absent.
+Only the changed overload counts. **Advanced** lists the five busiest Mixin methods and affected Hytale methods. Normal plugin work goes in **CPU by mod**.
 
-The Mixins section is a different view. Its early plugin JAR table lists each mod with its version, SHA-256, the number of methods its Mixins added or changed and its Mixin configs. It does not measure CPU.
+Separate tables use common pool samples for work like entity ticking and chunk saving, and server work pool samples for work like world generation. Neither adds to world thread time. Other threads don't count. Empty tables are hidden.
+
+The copied summary and in-game CPU page show own share. The game adds the other columns and a line per mod for each pool.
+
+**Mixins** lists versions, SHA-256 hashes, counts of added or changed methods and configs, not CPU use.
 
 ## Memory
 
-- **Allocated memory** is all memory created during the recording. GC frees most of it, so a high [allocation rate](#allocation-rate) means more GC work, not memory in use.
-- **Long-lived objects** are sampled objects that stayed alive for a long time. A class that keeps growing there can be a leak. Counts are sampled, not exact. The allocation site is the first method on the stack that is not JDK or library code, the same rule as CPU by mod, with its mod. Sites need `Jfr.OldObjectSampling` on, otherwise the report says how to turn it on.
-- **Heap histogram** lists every object on the heap at capture, by class. It is only there when `Capture.HeapHistogram` is on.
-- **Server memory (RSS)** can be lower than the heap when the system compresses or swaps memory.
+- **Allocated memory** totals allocations during the recording, not current usage.
+- **Long-lived objects** are samples, not exact counts. A growing class can signal a leak. Enable `Jfr.OldObjectSampling` for the allocating method and mod, skipping library and JDK code.
+- **Heap histogram** lists all objects by class at capture with `Capture.HeapHistogram` on.
+- **Server memory (RSS)** can fall below heap usage with compression or swap.
 
 ## Plugin metrics and mod events
 
-Numbers that plugins and mods report through the Hybox API or as JFR events. See [Plugin API](/mod/hybox/plugin-api) for how counters and gauges are drawn. When the only series are Hybox's own, the section starts folded.
+See [Plugin API](/mod/hybox/plugin-api#methods) for counter and gauge charts from plugins and JFR events. This section starts folded if only Hybox reported data.
 
 ## Terms
 
-Words with a dotted underline in Diagnosis link here. The report and the game show the start of each entry as a tooltip. The guides [TPS and tick time](/mod/hybox/tps-and-tick-time), [Freezes and lag spikes](/mod/hybox/freezes-and-lag-spikes) and [Memory and GC](/mod/hybox/memory-and-gc) use these words in context.
+Hover over dotted words in Diagnosis for tooltips. For examples, see [TPS and tick time](/mod/hybox/tps-and-tick-time), [Freezes and lag spikes](/mod/hybox/freezes-and-lag-spikes) and [Memory and GC](/mod/hybox/memory-and-gc).
 
 ### Tick
 
-One game update, in which a world moves entities, runs its systems and sends changes to players. Each world ticks on its own, one tick after another.
+One update of a world, its entities and players.
 
 ### Tick time
 
-How long one tick took, in milliseconds. A tick that takes longer than the tick budget makes the world fall behind.
+How long one update took in milliseconds.
 
 ### Tick budget
 
-The time one tick may take to keep the TPS target, 33.3 ms at 30 TPS. A world whose ticks often go over it loses TPS.
+Time available per tick to meet target TPS, 33.3 ms at 30 TPS.
 
 ### TPS
 
-Ticks per second, how many game updates a world finishes each second. Under the target, players see mobs, blocks and other players move late.
+Ticks completed per second. Below target, players see delayed movement and block updates.
 
 ### Target TPS
 
-The TPS a world aims for, 30 by default. A mod or `/world tps` can change it per world, so Hybox compares each world with its own target and draws the budget of the world shown. Worlds lists the target of each world when they differ.
+Each world's goal, 30 by default. Mods or `/world tps` can change it. Hybox uses each world's target and budget. **Worlds** lists targets when they differ.
 
 ### p95
 
-The value 95% of the samples stayed under. It shows how bad the slow ticks were without letting one outlier decide.
+95% of samples were at or below this value. One outlier rarely affects it.
 
 ### Worst tick
 
-The slowest single tick in the recording. A freeze is one very long tick, so the worst tick shows it where the average hides it.
+The slowest tick in the recording. It can reveal a freeze the average hides.
 
 ### World thread
 
-The thread that runs all game logic of one world, one tick after another. When it is busy or waiting, that world freezes while other worlds may keep going.
+Runs one world's ticks. If it stalls, other worlds can keep running.
 
 ### Freeze
 
-A time when a world stopped ticking, so players saw nothing move. Hybox calls it a freeze when the world's heartbeat is late by more than the stall threshold.
+A world stops ticking. Hybox flags a heartbeat delay beyond the stall threshold.
 
 ### Not tied to one world
 
-Threads Hybox cannot tie to one world from their name, such as chunk generator workers, network threads and plugin threads. Their CPU counts in no world's share, even when the work was for one world.
+Threads whose names don't identify a world, including chunk, network and plugin workers. Their CPU counts toward no world, even for work serving just one.
 
 ### CPU sample
 
-A snapshot of what a running thread was doing, taken every few milliseconds. A share of the samples is a share of CPU time. Waiting threads use no CPU and rarely show up.
+A snapshot of running code every few milliseconds. Sample share estimates CPU time. Waiting threads rarely appear.
 
 ### Own share
 
-The CPU or memory spent in a mod's own code, not in the engine code it calls. This is what the mod costs, and the number Diagnosis uses. See [CPU and memory by mod](#cpu-and-memory-by-mod).
+A mod's CPU or memory [cost](#cpu-and-memory-by-mod). Diagnosis uses this share.
 
 ### Call-chain share
 
-The samples where a mod's code was anywhere in the call chain, including engine work it only passed through. It is not the mod's cost, so Diagnosis never names a mod for it. See [CPU and memory by mod](#cpu-and-memory-by-mod).
+Samples that passed through a mod, including engine work. Diagnosis doesn't blame mods on this basis.
 
 ### Lock wait
 
-Time a thread waited for a lock, a guard that lets one thread at a time use some data. A world thread that waits on a lock freezes until the holder lets go.
+Time waiting for another thread to release shared data. A waiting world thread freezes its world.
 
 ### Deadlock
 
-Threads that each wait for a lock another one holds, so none of them can ever go on. The server does not recover from it and needs a restart.
+Threads waiting for one another's locks. Restart the server to recover.
 
 ### Heap
 
-The memory Java keeps the server's objects in, capped by `-Xmx`. It fills up between garbage collections and drops after each one, so a high peak alone is normal.
+Memory used for server objects. A high peak alone is normal.
 
 ### Xmx
 
-The Java start option `-Xmx`, which sets the largest heap the server may use. Raising it helps when the heap is full, but only up to the free RAM of the machine.
+Maximum heap size. Check [when more RAM helps](/mod/hybox/memory-and-gc#when-more-ram-helps) before raising it.
 
 ### GC pause
 
-A stop of every server thread while Java's garbage collector frees memory. Short pauses are normal. Long ones freeze every world at once.
+Garbage collection stops all worlds at once. Short pauses are normal.
 
 ### Post-GC floor
 
-The heap still in use right after a garbage collection, the memory the server really holds. A floor that keeps rising can mean a leak.
+Heap use right after collection. A rising floor can signal a leak.
 
 ### Allocation rate
 
-How much new memory the server asks for to create objects, which GC frees later. A high rate means more GC work, not more memory in use.
+New memory requested per second. High rates mean more GC work, not necessarily higher usage.
 
 ### Allocation churn
 
-Many short-lived objects created and thrown away, which makes GC run often. The code with the most churn is in the allocation tables of Memory & GC.
+Short-lived allocations that cause frequent GC. Check the allocation tables in **Memory & GC**.
 
 ### Leak
 
-Memory the server keeps holding after it no longer needs it, so the heap only grows. It ends in long GC pauses or an out of memory crash.
+Unused memory the server keeps, risking long pauses or an out-of-memory crash.
 
 ### RSS
 
-All memory the server process holds in RAM, the heap and everything else. When it nears the RAM of the machine or the container limit, the system swaps or kills the server.
+Total server process memory in RAM. Near the machine or container limit, the system may swap or kill the server.
 
 ### Swap
 
-Disk space the system uses as slow extra memory when RAM runs out. A server whose memory is swapped out stalls while the disk reads it back.
+Disk used when RAM runs short. Reading swapped memory back can stall the server.
 
 ### CPU steal
 
-Time the host of a virtual machine gave this machine's CPU to other guests. High steal means a busy host, and only the hosting provider can fix it.
+CPU time a virtual machine's host gave other guests. Ask your provider to fix high steal.
 
 ### Load average
 
-How many programs wanted a CPU core at the same time, averaged over one minute. At 2 or more per core, every program, the server too, waits for a free core.
+Average number of programs competing for CPU over one minute. At 2 or more per core, expect delays.
 
 ### Mixin
 
-A patch a mod applies to Hytale's own code when the server starts. Two mods that patch the same method can break each other.
+A mod's startup patch to Hytale. Mods patching the same method can conflict.
 
 ### View radius
 
-How far, in chunks, the server sends the world to a player. It is the smaller of the client setting and `MaxViewRadius` in the server `config.json`. A larger view radius loads and generates more chunks for each player.
+Chunks visible around a player, limited by the lower of client view distance and `MaxViewRadius` in `config.json`. Larger views load and generate more chunks.
 
 ### Hot radius
 
-The distance, in chunks, around a player where blocks, fluids and farming tick. Hytale uses 8 and only mods lower it. A larger hot radius costs world thread time.
+Distance in chunks where blocks, fluids and farming tick. Hytale uses 8 unless a mod lowers it. Larger values cost world thread time.
 
 ### Loaded sections
 
-The chunk sections a player has loaded. A chunk section is a 32 block cube of a chunk column. The sum over all players shows how much of the world the players keep in memory.
+Each player's loaded 32-block cubes. The total indicates how much world data players keep in memory.

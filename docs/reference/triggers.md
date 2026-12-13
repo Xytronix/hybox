@@ -4,60 +4,65 @@ order: 2
 published: true
 ---
 
-A trigger asks Hybox to save a bundle. Defaults are in [Configuration](/mod/hybox/configuration#trigger). Keys are under `Trigger` unless they start with `Jfr`.
+Each trigger requests a bundle. Keys below are under `Trigger` unless prefixed with `Jfr`. See [defaults and ranges](/mod/hybox/configuration#trigger).
 
 ## Detectors
 
-| Kind | Measures | Fires when | Severity |
-| --- | --- | --- | --- |
-| `HEARTBEAT_STALL` | How long a task that Hybox posts to each world thread has waited to run. Hybox posts it every 250 ms, or every quarter of `StallDegradedMs` when that is below 1 second. | The oldest task that has not run yet has waited for `StallDegradedMs`. | Critical at `StallCriticalMs` or more, otherwise degraded. The saved bundle and alert use the final stall length and turn critical once it reaches `StallCriticalMs`. A world that has still not run the task is described as "still frozen when the bundle was saved". |
-| `TICK_DEGRADED` | Average tick time of each world, from Hytale, against the target TPS of that world. | The average reaches the degraded limit. With `TickAvgDegradedMs` at `0`, the Auto default, that is 3 times the world [tick budget](/mod/hybox/reading-a-report#tick-budget), so 100 ms at 30 TPS. A value above `0` is a fixed limit in ms. | Critical at the critical limit or more, otherwise degraded. Auto puts it at 7.5 times the budget, so 250 ms at 30 TPS, and `TickAvgCriticalMs` above `0` fixes it in ms. |
-| `WORLD_FAILURE` | Worlds that Hytale removes because of an exception, outside shutdown. | Such a world is removed. It has no switch. | Critical |
-| `DEADLOCK` | Deadlocked threads, from the JVM. | The set of deadlocked threads changes and is not empty. | Critical |
-| `HEAP_PRESSURE` | Old-generation heap pool use after the last GC, as a share of its maximum. Without a pool named old or tenured, the first heap pool. | Use stays at `HeapPressurePct` or more for `HeapPressureSustain`. | Critical at 97% or more, otherwise degraded. |
-| `GC_PRESSURE` | Share of wall time in stop-the-world GC pauses. Collectors named with `cycles` or `concurrent` are not counted. | The share over `GcPressureWindow` reaches `GcPressurePct`, once samples cover 80% of the window. | Degraded |
-| `CPU_SATURATION` | CPU use of the server process. | Use stays at `CpuSaturationPct` or more for `CpuSaturationSustain`. | Degraded |
-| `NET_SATURATION` | Highest read rate and highest write rate of any network interface, from JFR every 5 s, ignoring samples older than 15 s. | Inbound stays at `NetInMbps` or more, or outbound at `NetOutMbps` or more, for `NetSustain`. | Degraded |
-| `PLAYER_DROP` | Players online, from the server's count of connected players, against the peak within `PlayerDropWindow`. Players moving between worlds or still loading count. | The peak is at least `PlayerDropMinPlayers` and the count is `PlayerDropPct` percent or more below it. | Degraded |
-| `LOG_ERROR` | `SEVERE` server log records, except Hybox's own. | A record passes the [filters](#log-error-filters). | Degraded |
-| `MANUAL` | `/hybox dump`, the dashboard and profiles. | Always | Info |
-| `UNCLEAN_SHUTDOWN` | A bundle rebuilt at startup from a crashed run. | Always | Degraded |
+| Trigger | Fires when | Severity |
+| --- | --- | --- |
+| `HEARTBEAT_STALL` | A world's oldest unanswered heartbeat reaches `StallDegradedMs`. | Degraded, critical at `StallCriticalMs` |
+| `TICK_DEGRADED` | A world's average tick time reaches `TickAvgDegradedMs`. | Degraded, critical at `TickAvgCriticalMs` |
+| `WORLD_FAILURE` | Hytale removes a world after an exception outside shutdown. | Critical, always enabled |
+| `DEADLOCK` | The set of deadlocked threads changes and isn't empty. | Critical |
+| `HEAP_PRESSURE` | Post-GC usage stays at or above `HeapPressurePct` for `HeapPressureSustain`. | Degraded, critical at 97% |
+| `GC_PRESSURE` | Pauses take at least `GcPressurePct` of `GcPressureWindow` with at least 80% sample coverage. | Degraded |
+| `CPU_SATURATION` | Server process CPU stays at or above `CpuSaturationPct` for `CpuSaturationSustain`. | Degraded |
+| `NET_SATURATION` | Inbound reaches `NetInMbps` or outbound reaches `NetOutMbps` for `NetSustain`. | Degraded |
+| `PLAYER_DROP` | Players fall at least `PlayerDropPct` percent from a peak of at least `PlayerDropMinPlayers` within `PlayerDropWindow`. | Degraded |
+| `LOG_ERROR` | A non-Hybox `SEVERE` log record passes the [filters](#log-error-filters). | Degraded |
+| `MANUAL` | `/hybox dump`, dashboard capture or profile | Info |
+| `UNCLEAN_SHUTDOWN` | Startup recovers a crashed run. | Degraded |
 
-Deadlock, heap, GC, CPU and network are checked every 5 s. Player drop is checked every `Jfr.SampleInterval`.
+**Heartbeats:** Every 250 ms, or a quarter of `StallDegradedMs` below 1 second. The bundle and saved alert use the final stall duration and severity. An unanswered heartbeat shows "still frozen when the bundle was saved".
 
-Each detector fires once, then re-arms: tick, heap, GC, CPU and network below 90% of the threshold, heartbeat when the world runs the task again, player drop when the count is no longer a drop.
+**Slow ticks:** [Auto limits](/mod/hybox/configuration#trigger) follow each world's tick budget. Fixed limits use milliseconds.
 
-The scope groups triggers for debounce:
+**Every 5 seconds:** Hybox checks deadlocks, heap, GC, CPU and network.
 
-| Scope | Triggers |
+- Heap uses the old or tenured pool's maximum, falling back to the first heap pool.
+- GC counts pauses, excluding collectors named with `cycles` or `concurrent`.
+- Network uses each direction's highest rate across interfaces, ignoring JFR samples over 15 seconds old.
+
+**Player drop:** Every `Jfr.SampleInterval`, including connected players loading or changing worlds.
+
+Detectors fire once per problem. Tick, heap, GC, CPU and network re-arm below 90% of threshold. Heartbeat re-arms when the world responds, player drop when the drop condition clears.
+
+| Debounce scope | Triggers |
 | --- | --- |
-| The world name | `HEARTBEAT_STALL`, `TICK_DEGRADED`, `WORLD_FAILURE` |
+| World name | `HEARTBEAT_STALL`, `TICK_DEGRADED`, `WORLD_FAILURE` |
 | `jvm` | `DEADLOCK`, `HEAP_PRESSURE`, `GC_PRESSURE`, `CPU_SATURATION` |
 | `net` | `NET_SATURATION` |
 | `server` | All others |
 
 ### Log error filters
 
-A `SEVERE` record fires `LOG_ERROR` only if all of these hold:
+All four checks must pass:
 
-1. If `LogErrorRequireThrowable` is on, the record has an exception.
-2. If `LogErrorSkipSentry` is on, Hytale has not marked the exception to skip Sentry.
-3. No pattern in `LogErrorIgnore` matches the error text: `<exception class>: <message>`, or the first log line, cut to 200 characters.
-4. The same error did not fire within `LogErrorDedupeWindow`. Errors are the same when exception class, message and top stack frame match, or logger and first line match.
+1. `LogErrorRequireThrowable` requires an exception when enabled.
+2. `LogErrorSkipSentry` excludes exceptions Hytale marks to skip Sentry when enabled.
+3. No `LogErrorIgnore` pattern matches the first 200 characters of `<exception class>: <message>` or the first log line.
+4. The error hasn't fired within `LogErrorDedupeWindow`. Hybox matches exception class, message and top stack frame, or logger and first line.
 
 ## Before a capture
 
-Hybox checks each trigger in this order. The two captures of a profile, the lead-up with `--keep-buffer=false` and the bundle at the end, skip the first two checks.
+Hybox checks in order. A profile's `--keep-buffer=false` lead-up and final bundle skip the first two checks.
 
-| Check | Rejects when |
-| --- | --- |
-| Cooldown | Any trigger was accepted within `Cooldown`, unless the kind is in `CooldownExemptKinds`. Manual captures count. |
-| Debounce | The same kind and scope was accepted within `Debounce`. |
-| One at a time | A capture, including its post-incident wait, is running. Automatic triggers are dropped. Manual captures reply `A capture is already running. Try again when it ends.` A profile started now is queued and starts once the bundle is saved. |
+1. **Cooldown:** Reject triggers within `Cooldown` of any accepted trigger, including manual captures, except kinds in `CooldownExemptKinds`.
+2. **Debounce:** Reject the same kind and scope within `Debounce`.
+3. **One at a time:** During a capture or post-incident wait, Hybox drops automatic triggers and queues profile starts until saving finishes. Manual captures reply `A capture is already running. Try again when it ends.`
 
 ## Severity
 
-| Severity | Before the bundle is written |
-| --- | --- |
-| Degraded | Hybox keeps recording until the problem clears or `Jfr.PostIncidentMaxWait` passes, and takes up to `Jfr.ThreadDumpCount` thread dumps, `Jfr.ThreadDumpInterval` apart. Heartbeat, tick and GC triggers end the wait when they recover. Others wait the full time. A player with `.dump` can skip the wait from the dashboard. |
-| Critical, info | Hybox writes the bundle at once, with one thread dump if `Jfr.ThreadDumpCount` is above 0. |
+**Degraded:** Hybox records for up to `Jfr.PostIncidentMaxWait` and takes up to `Jfr.ThreadDumpCount` dumps, `Jfr.ThreadDumpInterval` apart. Heartbeat, tick and GC recovery end the wait early. Other triggers wait the full time. Players with `.dump` can skip the wait from the dashboard.
+
+**Critical or info:** Save immediately with one thread dump if `Jfr.ThreadDumpCount` is above 0.

@@ -4,7 +4,7 @@ order: 3
 published: true
 ---
 
-A mod can add metrics, timeline events and settings to Hybox reports by writing JDK Flight Recorder (JFR) events. This is the recommended way: the mod needs no Hybox JAR or dependency, and any JFR tool reads the same events. A plugin can also add report sections, counters, gauges, timeline events, bundle files and config files through `io.github.xytronix.hybox.hytale.HyboxApi`.
+Prefer JDK Flight Recorder events for metrics, timeline events and settings. They need no Hybox dependency and work in any JFR tool. `io.github.xytronix.hybox.hytale.HyboxApi` also supports report sections, bundle attachments and config files.
 
 ## JFR events
 
@@ -12,17 +12,19 @@ Give each event the category `{"Mods", "<Mod name>"}`. Hybox recognizes three sh
 
 | Shape | Fields | In the report |
 | --- | --- | --- |
-| Metric | `name` (string), `kind` (string, `counter` or `gauge`), `value` (number) | A chart under Plugin metrics, drawn like a [`HyboxApi` metric](#methods). For a counter, `value` is the change since the last event with that name. For a gauge, it is the current value. |
-| Action | `category` (string), `message` (string) | A marker on every report chart, with one entry per mod in the event legend, and a row in the event list under Key metrics in game. |
-| Setting | `name` (string), `value` (string, number or boolean) | A row in the card "`<mod>` settings" under Plugins. The last value of each name is shown. The card shows the first six and a button for the rest. Write only values that differ from the default, plus version or state rows. |
+| Metric | `name`: string, `kind`: `counter` or `gauge` string, `value`: number | [Chart](#methods) under Plugin metrics |
+| Action | `category` and `message`: strings | Marker on every chart, legend entry per mod and in-game event under Key metrics |
+| Setting | `name`: string, `value`: string, number or boolean | Last value per name in the Plugins card "`<mod>` settings" |
 
-The mod is the second category entry. When a loaded plugin has that name, the report shows the plugin id instead, for example `IroriPowered:Refixes` for `Refixes`. Events whose names start with `jdk.` or `io.github.xytronix.hybox.` are never mod events.
+Send the change since the previous event of that name for counters, the current value for gauges. Write only nondefault settings and version or state rows. The card shows six rows and a button for the rest.
 
-Hybox cuts mod names to 48 characters, metric and setting names to 64, action categories to 40, and messages and setting values to 200. It reads at most 64 metrics and 128 settings per mod, and the last 2,000 actions. Action messages and setting values are masked and redacted like the rest of the report. See [Privacy](/mod/hybox/privacy#masking-and-redaction).
+The second category entry names the mod. A matching loaded plugin supplies its ID instead, like `IroriPowered:Refixes` for `Refixes`. Event names starting with `jdk.` or `io.github.xytronix.hybox.` don't qualify.
 
-With `Metrics.Prometheus.Enabled`, metric events are also served on `/metrics`. An event that `Jfr.DisabledEvents` turns off is not exported. See [Metrics](/mod/hybox/configuration#metrics).
+Character limits: 48 for mod names, 64 for metric and setting names, 40 for action categories and 200 for messages and setting values. Hybox reads up to 64 metrics and 128 settings per mod and the last 2,000 actions. [Masking and redaction](/mod/hybox/privacy#masking-and-redaction) cover action messages and setting values.
 
-JFR writes events only while a recording runs. Write metrics on a period, such as `@Period("5 s")`, and settings with `@Period("beginChunk")`, so that every part of a recording has them.
+[`Metrics.Prometheus.Enabled`](/mod/hybox/configuration#metrics) exports metric events on `/metrics` except those in `Jfr.DisabledEvents`.
+
+JFR writes only during recording. Schedule metrics with a period like `@Period("5 s")` and settings with `@Period("beginChunk")` to cover every chunk.
 
 ```java
 import jdk.jfr.Category;
@@ -75,13 +77,11 @@ Runnable hook = () -> {
 FlightRecorder.addPeriodicEvent(MetricEvent.class, hook);
 ```
 
-In `shutdown()`, call `FlightRecorder.removePeriodicEvent(hook)`.
-
-Write setting events from their own periodic hook the same way.
+Give settings their own periodic hook. Remove each hook with `FlightRecorder.removePeriodicEvent(hook)` in `shutdown()`.
 
 ## HyboxApi setup
 
-To use `HyboxApi`, add Hybox as a dependency. Hybox is not published to a Maven repository. Download the JAR from the [releases](https://github.com/Xytronix/hybox/releases) and put it in your project, for example in `libs/`.
+Hybox isn't on Maven. Download the [release JAR](https://github.com/Xytronix/hybox/releases) into your project's `libs/` and add it as a dependency:
 
 ```kotlin
 dependencies {
@@ -99,39 +99,38 @@ In `manifest.json`:
 }
 ```
 
-If Hybox is optional, use `OptionalDependencies` and keep `HyboxApi` calls in a class you load only when Hybox is installed. Register in your plugin's `start()`. When Hybox stops, it drops every registration and recorded metric.
+For optional support, use `OptionalDependencies` and load the class with `HyboxApi` calls only when Hybox is installed. Register in `start()`. Hybox clears registrations and recorded metrics on shutdown.
 
 ## Methods
 
-Each method takes an owner string first: use your plugin name. Hybox trims it, replaces `/` with `_`, cuts it to 48 characters, and uses `unknown` if it is blank. All methods are static and thread-safe. Limits are per owner. Past a limit, `register*` throws `IllegalStateException` and `record*` ignores new names.
+All methods are static and thread-safe. Pass your plugin name first. Hybox trims it, replaces `/` with `_`, truncates to 48 characters and uses `unknown` for blanks. At each owner's limit, `register*` throws `IllegalStateException` and `record*` ignores new names.
 
 | Method | Limit | Behavior |
 | --- | --- | --- |
-| `void recordEvent(String plugin, String category, String message)` | None | Adds a point to the report timeline, as JFR event `io.github.xytronix.hybox.PluginEvent`. Category becomes `<owner>/<category>`, cut to 40 then 64 characters. Message is cut to 200. Player names are masked. Never throws. |
-| `void recordCount(String plugin, String name, long delta)` | 64 names | Adds `delta` to counter `<owner>/<name>`. Never throws. |
-| `void recordGauge(String plugin, String name, double value)` | 64 names | Sets gauge `<owner>/<name>`. Never throws. |
-| `Registration registerGauge(String plugin, String name, DoubleSupplier supplier)` | 64 | Hybox reads the supplier once per `Jfr.SampleInterval`. The same name replaces the old supplier. A blank name throws `IllegalArgumentException`. |
-| `Registration registerDiagnostics(String plugin, String title, Supplier<Map<String, String>> supplier)` | 64 | Hybox calls the supplier at each capture and shows the map as a report section with that title. |
-| `Registration registerExtras(String plugin, BundleExtrasProvider provider)` | 64 | Adds files to bundles. See [Bundle files](#bundle-files). |
-| `Registration registerConfig(String plugin, Path file)` | 64 | Adds a config file to the report, read at each capture. Limits are in [Privacy](/mod/hybox/privacy#report-sections). If the file is already registered, returns a handle that removes that registration. |
-| `void clearPlugin(String plugin)` | | Closes every registration of the owner and deletes its counter and gauge values. |
+| `void recordEvent(String plugin, String category, String message)` | None | Add a timeline point as `io.github.xytronix.hybox.PluginEvent`. |
+| `void recordCount(String plugin, String name, long delta)` | 64 names | Add `delta` to counter `<owner>/<name>`. |
+| `void recordGauge(String plugin, String name, double value)` | 64 names | Set gauge `<owner>/<name>`. |
+| `Registration registerGauge(String plugin, String name, DoubleSupplier supplier)` | 64 | Read the supplier every `Jfr.SampleInterval`, replacing any supplier of that name. |
+| `Registration registerDiagnostics(String plugin, String title, Supplier<Map<String, String>> supplier)` | 64 | Show the supplied map as a titled section at each capture. |
+| `Registration registerExtras(String plugin, BundleExtrasProvider provider)` | 64 | Attach [bundle files](#bundle-files). |
+| `Registration registerConfig(String plugin, Path file)` | 64 | Read a [config file](/mod/hybox/privacy#report-sections) into each report. |
+| `void clearPlugin(String plugin)` | | Close all owner registrations and delete its counters and gauges. |
 
-Metric names are cut to 64 characters. Blank names and values that are not finite are ignored. Each `record` call is written to the recording as `io.github.xytronix.hybox.PluginMetric` and shown in the report. With Prometheus on, metrics also appear there. See [Metrics](/mod/hybox/configuration#metrics).
+`record*` never throws. `recordEvent` masks player names, cuts categories to 40 characters, `<owner>/<category>` to 64 and messages to 200. `registerGauge` throws `IllegalArgumentException` for a blank name. Registering the same config again returns a handle to remove the existing registration.
 
-The report gives each metric its own chart, for `HyboxApi` and JFR metrics alike:
+Recorded metrics use `io.github.xytronix.hybox.PluginMetric` and appear in reports and enabled [Prometheus metrics](/mod/hybox/configuration#metrics). Names truncate at 64 characters. Blank names and nonfinite values are ignored.
 
+Both APIs use the same charts:
 - **Gauges** are drawn as recorded.
 - **Counters** are drawn as a rate per second, starting at the second delta.
 - **Counters reported once** in the window get no chart and are listed with their total.
 - **Metrics that stay at zero** for the whole window are listed by name under the charts.
 
-Up to 64 metrics across all plugins and mods get a chart. Any beyond that are listed with their totals.
+Reports chart up to 64 metrics across plugins and mods and list totals for the rest. In game, the two metrics with the most events get charts and up to eight more get listed.
 
-The in-game viewer charts the two metrics with the most events and lists up to eight more.
+`registerExtras` and `registerConfig` return inactive handles when Hybox isn't running or their respective switches `Capture.AllowPluginExtras` and `Capture.AllowModConfigOptIn` are off. Enabling a switch doesn't revive registrations.
 
-`registerExtras` returns a handle that does nothing if Hybox is not running or `Capture.AllowPluginExtras` is off. `registerConfig` does the same with `Capture.AllowModConfigOptIn`. Turning either setting on later does not revive such a registration.
-
-`HyboxApi.Registration` has `unregister()` and `close()`, which does the same. Close each handle when your plugin stops, or call `clearPlugin` once.
+On plugin shutdown, call `unregister()` or `close()` on each `HyboxApi.Registration`, or call `clearPlugin` once.
 
 ## Bundle files
 
@@ -139,9 +138,9 @@ The in-game viewer charts the two metrics with the most events and lists up to e
 
 | Method | Called |
 | --- | --- |
-| `List<BundleAttachment> extras(IncidentReport report, TriggerEvent triggerEvent)` | At each capture. Required. |
-| `List<BundleAttachment> historicalExtras()` | When Hybox rebuilds a bundle after a crash. Defaults to none. |
-| `List<BundleAttachment> configExtras()` | When Hybox rebuilds a bundle after a crash, while `Capture.AllowModConfigOptIn` is on. Defaults to none. |
+| `List<BundleAttachment> extras(IncidentReport report, TriggerEvent triggerEvent)` | Required at each capture |
+| `List<BundleAttachment> historicalExtras()` | Crash recovery, none by default |
+| `List<BundleAttachment> configExtras()` | Crash recovery with `Capture.AllowModConfigOptIn` enabled, none by default |
 
 `BundleAttachment(String pathInZip, byte[] data)` is in `io.github.xytronix.hybox.core.bundle`. The path must be relative, use `/`, and have no empty, `.` or `..` segments. Use `extras/<your plugin>/`. If a path is already taken, Hybox keeps the first entry and logs a warning. Text files are masked and redacted. See [Privacy](/mod/hybox/privacy#masking-and-redaction).
 
@@ -153,13 +152,13 @@ Gauge suppliers, diagnostic suppliers and extras providers run on Hybox's thread
 | --- | --- |
 | Deadline per call | 100 ms |
 | Deadline for all callbacks of one kind in one collection | 500 ms |
-| Calls in flight per registration | 1. A new call is skipped while the last one runs, or while both threads are busy. |
-| Call past its deadline | Canceled. The registration is quarantined and not called again until you register again. |
-| Call that throws | Counted as a failure. Called again next time. |
+| Calls in flight per registration | 1, skipping calls while busy or both threads are occupied |
+| Call past its deadline | Canceled and quarantined until you register again |
+| Call that throws | Counted as a failure and retried next time |
 
 `/hybox status` shows callback failures, timeouts, quarantined registrations and skipped calls.
 
-Make callbacks fast and thread-safe. Read state that is already computed. Do not wait on a world thread, because during a stall the call misses its deadline.
+Keep callbacks fast and thread-safe. Read precomputed state. Waiting on a stalled world thread misses the deadline.
 
 ## Example
 

@@ -4,84 +4,90 @@ order: 5
 published: true
 ---
 
-Start with `/hybox status --verbose`. `<...>` marks a part that changes. Messages that explain themselves are not listed.
+Run `/hybox status --verbose`. `<...>` marks variable text.
 
 ## Startup
 
-| Message | Cause and fix |
+| Message | Fix |
 | --- | --- |
-| `Hybox failed to start.` | The stack trace that follows names the cause, often one of the messages below. |
-| `Failed to load Hybox config from <path>. The existing configuration was not replaced.` | `hybox.json` is not valid. Fix it, or move it away so Hybox writes a new default file. |
-| `Failed to write default Hybox config to <path>` | Make `mods/Xytronix_Hybox/` writable by the user that runs the server. |
-| `Skipping pack at Xytronix_Hybox: missing or invalid manifest.json` | Harmless. Hytale checks every folder under `mods/` for an asset pack, including Hybox's data folder. |
-| `Failed to load JFR configurations. Falling back to an unconfigured recording.` | Neither `Jfr.Configuration` nor `profile` loaded. Set `Jfr.Configuration` to `default` and restart. |
+| `Hybox failed to start.` | Check the following stack trace for the cause. |
+| `Failed to load Hybox config from <path>. The existing configuration was not replaced.` | Fix `hybox.json` or move it aside to regenerate defaults. |
+| `Failed to write default Hybox config to <path>` | Give the server user write access to `mods/Xytronix_Hybox/`. |
+| `Skipping pack at Xytronix_Hybox: missing or invalid manifest.json` | Ignore this asset pack check on the data folder. |
+| `Failed to load JFR configurations. Falling back to an unconfigured recording.` | Both presets failed, so set `Jfr.Configuration` to `default` and restart. |
 | `JFR recording has no age or size cap (both unlimited). <...>` | Set `Jfr.MaxAge` or `Jfr.MaxSizeBytes` above 0 and restart. |
-| `Universe.get() failed. Heartbeats are off until restart.`, `Failed to subscribe to the server log. Log-error captures are off.`, `Failed to start the network sampler. Net-saturation captures are off.` | The named detectors stay off. Restart. `/hybox reload` also retries the network sampler. If it repeats, report it with the stack trace. |
-| `Failed to start Prometheus metrics endpoint.` | The port is in use, or `Metrics.Prometheus.Bind` is not a local address. Change it and reload. |
-| `Prometheus cannot read mod JFR events, so it exports no mod metrics until the server restarts.` | Hybox could not read its own JFR recording. The endpoint still serves everything else. Restart. If it repeats, report it with the stack trace. |
+| `Universe.get() failed. Heartbeats are off until restart.` | Restart to restore heartbeats. |
+| `Failed to subscribe to the server log. Log-error captures are off.` | Restart to restore log-error captures. |
+| `Failed to start the network sampler. Net-saturation captures are off.` | Retry with `/hybox reload` or restart. |
+| `Failed to start Prometheus metrics endpoint.` | Choose a free port and a local `Metrics.Prometheus.Bind`, then reload. |
+| `Prometheus cannot read mod JFR events, so it exports no mod metrics until the server restarts.` | Other exports work, but restoring mod metrics requires a restart. |
+
+Report recurring detector or mod metric failures with the stack trace.
 
 ## Configuration
 
-| Message | Cause and fix |
+| Message | Fix |
 | --- | --- |
-| `Config <key> must be <rule>. Using default <value>.` | Hybox ignored the value. Fix the key. |
-| `Config Trigger.StallCriticalMs (<n>) is < Trigger.StallDegradedMs (<n>). Clamping.` | Critical is raised to degraded. The same applies to `TickAvgCriticalMs` when both slow-tick limits are fixed. |
-| `Config <key> (<setting>) is <value>, outside the allowed range <min> to <max>. Using <value>. hybox.json was not changed.` | Hybox uses the nearest [allowed value](/mod/hybox/configuration#allowed-ranges). Change the value in `hybox.json` or on the settings page to stop the warning. |
-| `Skipping invalid Trigger.LogErrorIgnore pattern: <regex>`, `Skipping invalid redact pattern: <regex>` | Fix the regular expression. A skipped redact pattern hides nothing. |
+| `Config <key> must be <rule>. Using default <value>.` | Correct the rejected value. |
+| `Config Trigger.StallCriticalMs (<n>) is < Trigger.StallDegradedMs (<n>). Clamping.` | Hybox raises critical to degraded, including `TickAvgCriticalMs` when both tick limits are fixed. |
+| `Config <key> (<setting>) is <value>, outside the allowed range <min> to <max>. Using <value>. hybox.json was not changed.` | Save the nearest [allowed value](/mod/hybox/configuration#allowed-ranges) in `hybox.json` or settings. |
+| `Skipping invalid Trigger.LogErrorIgnore pattern: <regex>`, `Skipping invalid redact pattern: <regex>` | Fix the regex because a skipped pattern hides nothing. |
 | `Reload failed. hybox.json could not be read, so the old settings stay. The server log has the error.` | Fix `hybox.json` and reload. |
-| `<setting> must be between <min> and <max>.`, `<setting> must be a whole number between <min> and <max>.`, `<setting> must be 0 for Auto, or between <min> and <max>.`, `<group>: Critical must be at least Degraded.` | The settings page rejected a value. Nothing was saved. |
-| `Unable to read hybox.json. The settings were not changed.` | The settings page could not open. The dashboard shows this line, and the server log has `Unable to read Hybox settings.` with the cause. Fix `hybox.json`. |
-| `Unable to save hybox.json: <error>` | `hybox.json` could not be read or written. Check file and folder permissions. |
+| `<setting> must be between <min> and <max>.`, `<setting> must be a whole number between <min> and <max>.`, `<setting> must be 0 for Auto, or between <min> and <max>.`, `<group>: Critical must be at least Degraded.` | The settings page saved nothing. |
+| `Unable to read hybox.json. The settings were not changed.` | Check `Unable to read Hybox settings.` in the log and fix `hybox.json`. |
+| `Unable to save hybox.json: <error>` | Check read and write permissions on the file and folder. |
 
 ## Captures and storage
 
-| Message | Cause and fix |
+| Message | Fix |
 | --- | --- |
-| `Capture skipped. Another capture ran too recently. See the cooldown in /hybox settings.` | Another trigger was accepted within `Trigger.Cooldown`. Manual captures count. Wait and retry. |
-| `Capture skipped. Recording storage is full. Run /hybox status --verbose.` | A storage budget is full. See the two rows below. |
-| `Combined staging byte budget reached at <directories>. <...>` | Recordings in `temp/` and `live/recover/` exceed `Retention.StagingMaxTotalBytes`. Inspect and delete old ones, or raise the limit. |
-| `Retained JFR repository age or byte budget reached. <...>` | JFR repositories of crashed runs exceed `Retention.RepositoryMaxTotalBytes` or `Retention.RepositoryMaxAge`. Their paths are in `live/jfr-session`. Inspect and delete them, or raise the limits. |
-| `Capture failed. Run /hybox status --verbose for the reason.` | The server log has `Capture pipeline failed.` with the cause. |
-| `Preserved recording <path> at <path> for recovery or inspection.` | A recording could not be bundled. Hybox keeps it in `temp/failed/` and retries at the next start. |
-| `Rolling snapshot writer disabled to preserve an unrecovered recording at <path>` | `live/rolling.jfr` from an earlier run could not be moved for recovery. Check permissions on `live/`, then restart. |
-| `Failed to write rolling JFR snapshot.` | Check disk space and permissions on `live/`. |
-| `Retention removed <file> (<size>): <rule>.` | Retention deleted that bundle after a capture. The rule is `age`, `count` or `size`, with the limit that applied. A summary line follows. Raise `Retention.MaxAge`, `MaxCount` or `MaxTotalBytes` to keep more. |
-| `Retention removed failed recording <file> (<size>): <rule>.` | An old recording in `temp/failed/` went over `Retention.FailedRecordingMaxCount`, `StagingMaxAge` or `StagingMaxTotalBytes`. |
-| `Retention would remove the newest incident. Stopping deletions.` | The newest bundle alone is larger than `Retention.MaxTotalBytes`. Raise the limit, or lower `Jfr.MaxSizeBytes`. |
-| `Failed to delete incident <path>` | Check permissions on `incidents/`. |
-| `Skipping duplicate bundle entry <path> from plugin '<owner>'. The first entry is kept.` | Two attachments share a path. Report it to that plugin's author. |
+| `Capture skipped. Another capture ran too recently. See the cooldown in /hybox settings.` | Wait out `Trigger.Cooldown`, which includes manual captures. |
+| `Capture skipped. Recording storage is full. Run /hybox status --verbose.` | Check the two storage limits below. |
+| `Combined staging byte budget reached at <directories>. <...>` | Inspect `temp/` and `live/recover/` before deleting old recordings or raising `Retention.StagingMaxTotalBytes`. |
+| `Retained JFR repository age or byte budget reached. <...>` | Inspect crashed repositories listed in `live/jfr-session` before deletion or raising `Retention.RepositoryMaxTotalBytes` or `Retention.RepositoryMaxAge`. |
+| `Capture failed. Run /hybox status --verbose for the reason.` | Look for `Capture pipeline failed.` in the server log. |
+| `Preserved recording <path> at <path> for recovery or inspection.` | Hybox retries `temp/failed/` recordings at startup. |
+| `Rolling snapshot writer disabled to preserve an unrecovered recording at <path>` | Check `live/` permissions to recover `live/rolling.jfr`, then restart. |
+| `Failed to write rolling JFR snapshot.` | Check free space and `live/` permissions. |
+| `Retention removed <file> (<size>): <rule>.` | Raise `Retention.MaxAge`, `MaxCount` or `MaxTotalBytes` for deletions by `age`, `count` or `size`. |
+| `Retention removed failed recording <file> (<size>): <rule>.` | Check `Retention.FailedRecordingMaxCount`, `StagingMaxAge` and `StagingMaxTotalBytes` for `temp/failed/` deletions. |
+| `Retention would remove the newest incident. Stopping deletions.` | Raise `Retention.MaxTotalBytes` to fit the newest bundle or lower `Jfr.MaxSizeBytes`. |
+| `Failed to delete incident <path>` | Check `incidents/` permissions. |
+| `Skipping duplicate bundle entry <path> from plugin '<owner>'. The first entry is kept.` | Report the duplicate path to the plugin author. |
 
 ## Commands and profiling
 
-| Message | Cause and fix |
+| Message | Fix |
 | --- | --- |
-| `<action> require(s) permission to use /hybox <command>.` | The player lacks that node. See [Permissions](/mod/hybox/installing-hybox#permissions). |
-| `Profile lead-up capture: <status>. The recording is unchanged.` | With `--keep-buffer=false`, the first capture was not saved, for example because capture is off or storage is full. The profile did not start. |
-| `Failed to switch to the profile settings. The server log has the error.` | JFR could not apply the profile settings. The log line `Profile session not started:` has the cause. |
-| `Unknown profile mode "<mode>". Use lag or memory.` | Only `lag` and `memory` exist. |
-| `A profile is already queued. It starts once the incident is saved.` | One profile can wait at a time. Cancel it with `/hybox profile cancel` to start another. |
-| `The last profile is still being saved. Try again in a moment.` | The previous profile's bundle is not written yet. |
-| `The profile bundle is being written now and can no longer be canceled.` | Cancel works until the bundle starts writing. Delete the bundle afterwards if you do not want it. |
+| `<action> require(s) permission to use /hybox <command>.` | Grant the missing [permission](/mod/hybox/installing-hybox#permissions). |
+| `Profile lead-up capture: <status>. The recording is unchanged.` | With `--keep-buffer=false`, a failed first save prevents profiling. |
+| `Failed to switch to the profile settings. The server log has the error.` | Check `Profile session not started:` for the cause. |
+| `Unknown profile mode "<mode>". Use lag or memory.` | Check the [profile command](/mod/hybox/using-hybox#commands). |
+| `A profile is already queued. It starts once the incident is saved.` | Run `/hybox profile cancel` to replace the one queued profile. |
+| `The last profile is still being saved. Try again in a moment.` | Wait for the bundle to finish writing. |
+| `The profile bundle is being written now and can no longer be canceled.` | Delete the unwanted bundle after saving. |
 
 ## Discord
 
-A failed or refused message is logged once, and again only after a message goes through.
+After a failed delivery, Hybox logs another failure only after a successful delivery.
 
-| Message | Cause and fix |
+| Message | Fix |
 | --- | --- |
-| `Could not reach the Discord webhook, so the alert was not delivered.` | The request failed or timed out. The stack trace shows why. |
-| `Discord refused the webhook with HTTP <status>. Check Discord.WebhookUrl, the webhook may have been deleted.` | Discord answered 401, 403 or 404. Copy the webhook URL again from the channel settings into `Discord.WebhookUrl` and run `/hybox reload`. |
-| `Discord answered the webhook with HTTP <status>, so the alert was not delivered.` | Another error from Discord, often a 5xx while Discord has problems. Later alerts are sent as usual. |
-| `Discord rate limited the webhook again after Hybox waited, so the alert was dropped.` | Discord answered 429 twice. Too many messages go to this webhook, for example from several servers. Give each server its own webhook or raise `Discord.Cooldown`. |
-| `Discord rate limited the webhook and asked Hybox to wait <n> s, longer than 60 s, so the alert was dropped.` | Hybox waits at most 1 minute for a retry. Same fix as above. |
+| `Could not reach the Discord webhook, so the alert was not delivered.` | Check the stack trace for a failed request or timeout. |
+| `Discord refused the webhook with HTTP <status>. Check Discord.WebhookUrl, the webhook may have been deleted.` | For 401, 403 or 404, recopy the channel webhook into `Discord.WebhookUrl` and run `/hybox reload`. |
+| `Discord answered the webhook with HTTP <status>, so the alert was not delivered.` | Later alerts continue after errors such as 5xx. |
+| `Discord rate limited the webhook again after Hybox waited, so the alert was dropped.` | After two 429s, separate servers' webhooks or increase `Discord.Cooldown`. |
+| `Discord rate limited the webhook and asked Hybox to wait <n> s, longer than 60 s, so the alert was dropped.` | Use the same rate limit fix above. |
 
 ## Plugin callbacks
 
-`/hybox status` lists these under `Warnings:`. `--verbose` shows `Last failure: <label>: <reason>` at the end of the `Callbacks:` line, where `<label>` is `<owner>/diagnostics/<title>`, `<owner>/gauge/<name>` or `<owner>/extras`.
+`/hybox status` lists `Warnings:`. With `--verbose`, `Callbacks:` ends with `Last failure: <label>: <reason>`. Labels are `<owner>/diagnostics/<title>`, `<owner>/gauge/<name>` or `<owner>/extras`.
 
-| Warning | Cause and fix |
+| Warning | Meaning |
 | --- | --- |
-| `<n> callback failures` | A plugin callback threw. Report it to that plugin's author. |
-| `<n> callback timeouts`, `<n> callbacks quarantined` | A callback ran past its deadline and is no longer called. Report it to that plugin's author. |
-| `<n> callbacks rejected` | Calls were skipped because earlier ones were still running. |
-| `callback workers exhausted` | Both callback threads are busy right now. |
+| `<n> callback failures` | A plugin callback threw an error. |
+| `<n> callback timeouts`, `<n> callbacks quarantined` | A callback exceeded its deadline and was disabled. |
+| `<n> callbacks rejected` | Earlier calls were running, so Hybox skipped new ones. |
+| `callback workers exhausted` | Both callback threads are busy. |
+
+Report failures and timeouts to the plugin author.

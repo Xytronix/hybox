@@ -7,6 +7,8 @@ is_index: true
 
 # Hybox
 
-Hybox records what a Hytale server was doing when it lagged, froze or crashed. It keeps a rolling Java Flight Recorder (JFR) recording, watches the server for trouble and saves an incident bundle when it finds some.
+Hybox keeps a rolling recording of your Hytale server and saves an incident bundle for lag, freezes and crashes.
 
-Start with [Installing Hybox](/mod/hybox/installing-hybox). When Hybox saves an incident, see [Reading a report](/mod/hybox/reading-a-report). [Troubleshooting](/mod/hybox/troubleshooting) explains its messages.
+[Install Hybox](/mod/hybox/installing-hybox) · [Read a report](/mod/hybox/reading-a-report) · [Troubleshooting](/mod/hybox/troubleshooting)
+
+[Downloads](https://www.curseforge.com/hytale/mods/hybox) · [Source](https://github.com/Xytronix/hybox)

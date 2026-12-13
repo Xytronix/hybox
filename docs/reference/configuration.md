@@ -4,15 +4,15 @@ order: 1
 published: true
 ---
 
-Settings live in `mods/Xytronix_Hybox/hybox.json`, written with defaults on first start. Edit it and run `/hybox reload`, or use `/hybox settings` in game, which saves the fields you changed and reloads. The reload reply lists what changed and what needs a restart. A reload is refused while a capture or profile runs.
+Hybox creates `mods/Xytronix_Hybox/hybox.json` with defaults on first start. Edit it and run `/hybox reload`, or save changes in `/hybox settings` to reload automatically. Reloads list changes and restart requirements. You can't reload during a capture or profile.
 
-Keys marked "restart" take effect at the next server start. All others apply on reload.
+Only keys marked **restart** need a server restart. Others apply on reload, with the plugin exceptions under [Capture](#capture).
 
-The settings page covers the keys in [Allowed ranges](#allowed-ranges), the detector switches and `Capture.Enabled`. Everything else is set in the file. A value above `0` outside its range is clamped to the nearest allowed value at start and on reload, with one warning per value giving the old and new value. `hybox.json` is not changed. `0` keeps its meaning from the tables below, so the page cannot set `0` for the `Retention` limits, `Jfr.MaxAge`, `Jfr.MaxSizeBytes` or the percent keys.
+The settings page covers [Allowed ranges](#allowed-ranges), detector switches and `Capture.Enabled`. Use the file for other settings and to enter `0` for `Retention` limits, `Jfr.MaxAge`, `Jfr.MaxSizeBytes` or percentages.
 
-Durations are ISO-8601 strings such as `"PT10S"`, `"PT15M"` or `"PT168H"`. Sizes are bytes. Leave `Version` at `1`.
+Use ISO-8601 durations like `"PT10S"`, `"PT15M"` or `"PT168H"` and sizes in bytes. Leave `Version` at `1`.
 
-An invalid value logs a [warning](/mod/hybox/troubleshooting#configuration) and uses the default. A file that cannot be parsed stops Hybox at startup, or keeps the previous settings on reload.
+At startup and reload, positive values outside a range use the nearest limit. Hybox warns once per value with both numbers, without editing the file. Other invalid values trigger a [warning](/mod/hybox/troubleshooting#configuration) and use defaults. An unreadable file stops Hybox at startup or leaves settings unchanged on reload.
 
 ## Allowed ranges
 
@@ -46,101 +46,110 @@ An invalid value logs a [warning](/mod/hybox/troubleshooting#configuration) and 
 | Recording: Sample every | `Jfr.SampleInterval` | 5 seconds to 5 minutes |
 | Recording: Snapshot | `Jfr.SnapshotInterval` | 0 minutes to 1 day |
 
-Recording settings apply after a restart. Once you save one, the settings page shows "Needs a restart" with the setting names until the server restarts.
+Changed recording settings appear under "Needs a restart" until you restart.
 
 ## Jfr
 
 | Key | Type | Default | Applies | Meaning |
 | --- | --- | --- | --- | --- |
-| `MaxAge` | duration ≥ 0 | 15 minutes | restart | History the recording keeps. `0` means no limit. |
-| `MaxSizeBytes` | integer ≥ 0 | `268435456` (256 MiB) | restart | Size limit on disk. `0` means no limit. |
-| `RecordingName` | string | `"hybox"` | restart | Name of the JFR recording. |
-| `DisabledEvents` | list of strings | `[]` | restart | JFR events to turn off, for example `"jdk.JVMInformation"`. Names are not checked, so a typo has no effect and no warning. |
-| `Configuration` | string | `"default"` | restart | JFR preset. If it cannot be loaded, Hybox tries `profile`, then no preset. `default` turns off events the report never reads: thread sleep, monitor wait, native method samples and the events every bundle leaves out for privacy, listed in [The recording](/mod/hybox/privacy#the-recording). It keeps thread parks and monitor enters only from 500 ms, for Lock waits in the report. `profile` keeps them all, with lock waits from 10 ms. |
-| `SampleInterval` | duration | 10 seconds | restart | How often Hybox samples world ticks, players, plugin gauges and health metrics. |
-| `SnapshotInterval` | duration ≥ 0 | 10 minutes | restart | How often Hybox writes `live/rolling.jfr` for crash recovery. `0` turns it off. |
-| `OldObjectSampling` | boolean | `true` | restart | Records where each long-lived object was allocated, to help find memory leaks. |
-| `PostIncidentMaxWait` | duration ≥ 0 | 2 minutes | reload | Longest [post-incident wait](/mod/hybox/triggers#severity). `0` writes the bundle at once. |
-| `ThreadDumpCount` | integer | `3` | reload | Thread dumps per incident. `0` takes none. |
+| `MaxAge` | duration ≥ 0 | 15 minutes | restart | Recording history, unlimited at `0` |
+| `MaxSizeBytes` | integer ≥ 0 | `268435456` = 256 MiB | restart | Disk limit, unlimited at `0` |
+| `RecordingName` | string | `"hybox"` | restart | JFR recording name |
+| `DisabledEvents` | list of strings | `[]` | restart | JFR events to disable, with no warning for misspellings |
+| `Configuration` | string | `"default"` | restart | JFR preset, falling back to `profile`, then no preset |
+| `SampleInterval` | duration | 10 seconds | restart | Sample ticks, players, plugin gauges and health. |
+| `SnapshotInterval` | duration ≥ 0 | 10 minutes | restart | Write `live/rolling.jfr` for crash recovery unless `0`. |
+| `OldObjectSampling` | boolean | `true` | restart | Record allocation sites for long-lived objects. |
+| `PostIncidentMaxWait` | duration ≥ 0 | 2 minutes | reload | Maximum [wait](/mod/hybox/triggers#severity), immediate save at `0` |
+| `ThreadDumpCount` | integer | `3` | reload | Dumps per incident, none at `0` |
 | `ThreadDumpInterval` | duration ≥ 0 | 10 seconds | reload | Time between thread dumps during the wait. |
+
+`default` skips thread sleep, monitor wait, native method samples and [events removed for privacy](/mod/hybox/privacy#the-recording). It records thread parks and monitor entries from 500 ms. `profile` keeps all these event types and records lock waits from 10 ms.
 
 ## Trigger
 
-[Triggers](/mod/hybox/triggers) explains each detector. All keys apply on reload. Durations must be ≥ 0.
+See [Triggers](/mod/hybox/triggers) for detector rules. Durations must be ≥ 0.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `Modules.<Name>` | boolean | `true`, except `LogError` `false` | Turns a detector on or off. Names: `HeartbeatStall`, `TickDegraded`, `Deadlock`, `HeapPressure`, `GcPressure`, `CpuSaturation`, `NetSaturation`, `PlayerDrop`, `LogError`. |
-| `Cooldown` | duration | 30 seconds | After an accepted trigger, other triggers are rejected for this long. |
-| `Debounce` | duration | 2 seconds | The same trigger kind in the same scope is rejected for this long. |
-| `CooldownExemptKinds` | list of strings | `["DEADLOCK", "HEARTBEAT_STALL", "WORLD_FAILURE"]` | Kinds that ignore the cooldown. |
-| `StallDegradedMs`, `StallCriticalMs` | integer > 0 | `2000`, `10000` | Heartbeat stall that fires, and that is rated critical. |
-| `TickAvgDegradedMs`, `TickAvgCriticalMs` | integer ≥ 0 | `0`, `0` | Average tick time that fires, and that is rated critical. `0` is Auto. Auto follows the [tick budget](/mod/hybox/reading-a-report#tick-budget) of each world: degraded at 3 times the budget and critical at 7.5 times. At 30 TPS that is 100 ms and 250 ms, at 60 TPS 50 ms and 125 ms. Any other value is a fixed limit in ms for every world. `100` and `250` also count as Auto, because older versions wrote them as defaults. For a fixed limit use any other value, such as `110`. Critical is never below degraded. |
+| `Modules.<Name>` | boolean | `true` except `LogError` is `false` | Switch individual detectors on or off. |
+| `Cooldown` | duration | 30 seconds | Block other triggers after an accepted trigger. |
+| `Debounce` | duration | 2 seconds | Block repeats of the same kind and scope. |
+| `CooldownExemptKinds` | list of strings | `["DEADLOCK", "HEARTBEAT_STALL", "WORLD_FAILURE"]` | Kinds that bypass cooldown |
+| `StallDegradedMs`, `StallCriticalMs` | integer > 0 | `2000`, `10000` | Degraded and critical heartbeat delays in ms |
+| `TickAvgDegradedMs`, `TickAvgCriticalMs` | integer ≥ 0 | `0`, `0` | Degraded and critical average tick times in ms, or Auto below |
 | `HeapPressurePct`, `HeapPressureSustain` | percent, duration | `90`, 60 seconds | Percent `0` disables. |
 | `GcPressurePct`, `GcPressureWindow` | percent, duration | `5`, 60 seconds | Either `0` disables. |
 | `CpuSaturationPct`, `CpuSaturationSustain` | percent, duration | `95`, 60 seconds | Percent `0` disables. |
-| `NetInMbps`, `NetOutMbps`, `NetSustain` | integer ≥ 0, duration | `0`, `0`, 30 seconds | Mbit/s per direction. `0` disables that direction. |
+| `NetInMbps`, `NetOutMbps`, `NetSustain` | integer ≥ 0, duration | `0`, `0`, 30 seconds | `0` Mbit/s disables that direction. |
 | `PlayerDropPct`, `PlayerDropWindow`, `PlayerDropMinPlayers` | percent, duration, integer ≥ 0 | `50`, 60 seconds, `8` | Percent or window `0` disables. |
 | `LogErrorRequireThrowable`, `LogErrorSkipSentry` | boolean | `true` | See [Log error filters](/mod/hybox/triggers#log-error-filters). |
 | `LogErrorDedupeWindow` | duration | 15 minutes | `0` turns deduplication off. |
-| `LogErrorIgnore` | list of regular expressions | `[]` | |
+| `LogErrorIgnore` | list of regular expressions | `[]` | Ignore matching errors. |
+
+**Module names:** `HeartbeatStall`, `TickDegraded`, `Deadlock`, `HeapPressure`, `GcPressure`, `CpuSaturation`, `NetSaturation`, `PlayerDrop`, `LogError`.
+
+**Auto:** `0` uses 3 times each world's [tick budget](/mod/hybox/reading-a-report#tick-budget) for degraded and 7.5 times for critical. At 30 TPS that's 100 ms and 250 ms. `100` for degraded and `250` for critical also select Auto. Other positive values set fixed limits for all worlds. Critical never falls below degraded.
 
 ## Retention
 
-All keys apply on reload. Retention never deletes the newest bundle. For byte and count limits, `0` means no limit. Hitting a staging or repository limit makes Hybox refuse new captures.
+Hybox deletes old bundles only after saving a new one, never at startup. It keeps the newest bundle. The capture message reports deletions, for example "Removed 15 bundles older than 7 days".
 
-Old bundles are deleted only right after a new bundle is saved, never at startup. The capture message tells the player, for example "Removed 15 bundles older than 7 days".
+Byte and count limits are unlimited at `0`. Reaching a staging or repository limit blocks new captures.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `MaxCount` | integer ≥ 0 | `25` | Most bundles kept. |
-| `MaxTotalBytes` | integer ≥ 0 | `1073741824` (1 GiB) | Most total bundle size. |
-| `MaxAge` | duration ≥ 0 | 7 days | Older bundles are deleted. `0` deletes all but the newest. |
-| `FailedRecordingMaxCount` | integer ≥ 0 | `5` | Most recordings kept in `temp/failed/`. |
-| `StagingMaxTotalBytes`, `StagingMaxAge` | integer ≥ 0, duration ≥ 0 | `536870912` (512 MiB), 7 days | Limit for recordings in `temp/` and `live/recover/`. Older failed recordings are deleted. |
-| `RepositoryMaxTotalBytes`, `RepositoryMaxAge` | integer ≥ 0, duration ≥ 0 | `1073741824` (1 GiB), 7 days | Limit for JFR repositories of crashed runs that Hybox could not recover. |
+| `MaxTotalBytes` | integer ≥ 0 | `1073741824` = 1 GiB | Total bundle size limit |
+| `MaxAge` | duration ≥ 0 | 7 days | Delete older bundles, all but the newest at `0`. |
+| `FailedRecordingMaxCount` | integer ≥ 0 | `5` | Recordings kept in `temp/failed/` |
+| `StagingMaxTotalBytes`, `StagingMaxAge` | integer ≥ 0, duration ≥ 0 | `536870912` = 512 MiB, 7 days | Limit `temp/` and `live/recover/`, deleting older failed recordings. |
+| `RepositoryMaxTotalBytes`, `RepositoryMaxAge` | integer ≥ 0, duration ≥ 0 | `1073741824` = 1 GiB, 7 days | Limit unrecovered JFR repositories from crashed runs. |
 
 ## Capture
 
-[Privacy](/mod/hybox/privacy) shows what each option puts in a bundle. All keys apply on reload, but turning on `AllowModConfigOptIn` or `AllowPluginExtras` reaches plugins only after a restart.
+See [Privacy](/mod/hybox/privacy) for bundle contents. Enabling `AllowModConfigOptIn` or `AllowPluginExtras` takes effect for plugins only after restart.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `Enabled` | boolean | `true` | `false` stops all bundles, including manual, profile and crash recovery bundles. |
 | `Artifacts` | list of strings | all ten | Parts to write: `jfr`, `report`, `env`, `threads`, `serverLog`, `plugins`, `worlds`, `heartbeats`, `server`, `metrics`. |
 | `LogTailLines` | integer ≥ 0 | `500` | Server log lines, up to 256 KiB. |
-| `IncludeServerLog` | boolean | `true` | Include the server log tail. Player names, IP addresses and paths are masked. |
-| `IncludeServerConfig`, `IncludeModConfigs` | boolean | `false` | Include the server's `config.json`, or mod config files. |
-| `AllowModConfigOptIn`, `AllowPluginExtras` | boolean | `true` | Let plugins add config files, or bundle files. |
-| `HeapHistogram` | boolean | `false` | Add a heap histogram to every report. Walking the heap pauses the server. |
-| `RedactPatterns` | list of regular expressions | seven built-in patterns | Matching text becomes `[REDACTED]`. A list replaces the [built-in patterns](/mod/hybox/privacy#redaction). |
+| `IncludeServerLog` | boolean | `true` | Include the log tail with player names, IP addresses and paths masked. |
+| `IncludeServerConfig`, `IncludeModConfigs` | boolean | `false` | Include server or mod configs, which [may reveal secrets](/mod/hybox/privacy#report-sections). |
+| `AllowModConfigOptIn`, `AllowPluginExtras` | boolean | `true` | Let plugins add configs or bundle files. |
+| `HeapHistogram` | boolean | `false` | Adding a heap histogram to each report pauses the server. |
+| `RedactPatterns` | list of regular expressions | seven built-in patterns | A custom list replaces the [built-ins](/mod/hybox/privacy#redaction) and masks matches as `[REDACTED]`. |
 
 ## Discord
 
-All keys apply on reload. [Privacy](/mod/hybox/privacy#discord) shows what is sent.
+See [Privacy](/mod/hybox/privacy#discord) for message contents.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `WebhookUrl` | string | `""` | Webhook URL. Empty turns Discord off. |
-| `Cooldown` | duration ≥ 0 | 1 minute | At most one message per cooldown. Others are dropped, except critical incidents and the saved message of an incident that was already posted. |
+| `WebhookUrl` | string | `""` | Empty disables Discord. |
+| `Cooldown` | duration ≥ 0 | 1 minute | Drop extra messages except critical incidents and save notices for announced incidents. |
 | `RequestTimeout` | duration ≥ 0 | 10 seconds | HTTP timeout. |
 | `Username` | string | `"Hybox"` | Name shown on the message. |
-| `ServerName` | string | `""` | Name at the start of each message, so several servers can share a channel. Empty uses the server name from Hytale's `config.json`. |
+| `ServerName` | string | `""` | Prefix messages with this name or, if empty, the server name from Hytale's `config.json`. |
 
 ## Metrics
 
-All keys apply on reload. Changing a `Prometheus` key restarts the endpoint.
+Changing a `Prometheus` key restarts the endpoint.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `Enabled` | boolean | `true` | Write `metrics/health-<yyyyMMdd>.csv`, about 0.7 MiB per day. Needed for `/hybox trend` and for the usual values in incident reports. |
-| `RetentionDays` | integer | `7` | Days of metrics files kept. `0` or less uses `7`. |
+| `Enabled` | boolean | `true` | Write `metrics/health-<yyyyMMdd>.csv` for `/hybox trend` and report history, about 0.7 MiB per day. |
+| `RetentionDays` | integer | `7` | Days to keep metrics, `7` for values ≤ 0 |
 | `Cpu` | boolean | `true` | Record process CPU use. |
 | `Allocation` | boolean | `false` | Record the heap allocation rate. |
-| `Prometheus.Enabled` | boolean | `false` | Serve `GET http://<Bind>:<Port>/metrics`. No authentication. It also serves the metrics that mods write as [JFR events](/mod/hybox/plugin-api#jfr-events). Refixes writes them by default. Setting `Runtime.Diagnostics.JfrEvents` to `false` in its `config.json` turns them off. |
+| `Prometheus.Enabled` | boolean | `false` | Serve `GET http://<Bind>:<Port>/metrics` **without authentication**. |
 | `Prometheus.Port` | integer | `9099` | Values outside 1 to 65535 use `9099`. |
 | `Prometheus.Bind` | string | `"127.0.0.1"` | Blank uses `127.0.0.1`. |
 
-Prometheus metric names start with `hybox_`. Plugin metrics are `hybox_plugin_gauge` and `hybox_plugin_counter` with a `name` label. Metrics that mods write as JFR events are `hybox_mod_gauge` and `hybox_mod_counter` with the labels `mod` and `name`. `mod` is the plugin id when a loaded plugin has the mod's name, for example `IroriPowered:Refixes`. A mod counter is the sum of its events since the server started or Prometheus was turned on, so it starts again from 0 after either.
+Prometheus includes mod [JFR events](/mod/hybox/plugin-api#jfr-events). Refixes writes them by default. To disable them, set `Runtime.Diagnostics.JfrEvents` to `false` in its `config.json`.
 
-Reading mod events for Prometheus has no measurable cost.
+All names start with `hybox_`:
+
+- `hybox_plugin_gauge` and `hybox_plugin_counter` have a `name` label.
+- `hybox_mod_gauge` and `hybox_mod_counter` have `mod` and `name` labels. `mod` uses the matching loaded plugin ID, such as `IroriPowered:Refixes`. Mod counters sum events and reset to 0 at startup or when Prometheus is enabled.
