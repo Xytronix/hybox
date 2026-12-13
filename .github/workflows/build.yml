@@ -19,7 +19,13 @@ permissions:
 
 jobs:
   build:
+    name: build (${{ matrix.channel }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each leg builds and tests against the newest Hytale Server on that maven.hytale.com channel.
+        channel: [release, pre-release]
     env:
       GRADLE_TASK: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.gradle_task || 'build' }}
     steps:
@@ -38,24 +44,27 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run build
-        run: ./gradlew $GRADLE_TASK --no-daemon
-
-      - name: Resolve newest Hytale 0.9 pre-release
-        id: server
-        if: github.event_name != 'push'
+      - name: Build and test against the newest Hytale ${{ matrix.channel }}
+        shell: bash
         run: |
-          version=$(curl -fsSL https://maven.hytale.com/pre-release/com/hypixel/hytale/Server/maven-metadata.xml | sed -n 's:.*<version>\(0\.9\.[^<]*\)</version>.*:\1:p' | sort -V | tail -n 1)
-          test -n "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Testing against Hytale pre-release $version" >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew $GRADLE_TASK -PhytaleChannel=${{ matrix.channel }} --no-daemon | tee gradle.log
+          grep -m 1 '^Hytale ${{ matrix.channel }}: ' gradle.log >> "$GITHUB_STEP_SUMMARY" || true
 
-      - name: Compile and test against Hytale ${{ steps.server.outputs.version }}
-        if: github.event_name != 'push'
-        run: ./gradlew :hybox-hytale:test -PhytaleServerVersion=${{ steps.server.outputs.version }} --no-daemon
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-reports-${{ matrix.channel }}
+          path: |
+            */build/reports/tests/
+            */build/test-results/
+            hybox-hytale/build/pre-release/reports/tests/
+            hybox-hytale/build/pre-release/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload plugin artifact
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        if: matrix.channel == 'release' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v6
         with:
           name: Hybox
