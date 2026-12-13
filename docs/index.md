@@ -2,6 +2,7 @@
 title: "Home"
 order: 0
 published: true
+is_index: true
 ---
 
 # Hybox
