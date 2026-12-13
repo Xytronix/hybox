@@ -1,3 +1,8 @@
+---
+title: "Installing Hybox"
+order: 1
+published: true
+---
 
 ## Installation
 

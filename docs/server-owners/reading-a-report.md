@@ -1,3 +1,8 @@
+---
+title: "Reading a report"
+order: 3
+published: true
+---
 
 `report.html` opens on the incident: what fired, when, and in which world. This page explains what the report does not say on screen.
 

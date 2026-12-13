@@ -1,3 +1,8 @@
+---
+title: "Using Hybox"
+order: 2
+published: true
+---
 
 Hybox starts recording when the server starts and saves a bundle when a [trigger](/mod/hybox/triggers) fires. No setup is needed.
 

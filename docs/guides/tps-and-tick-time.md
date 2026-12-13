@@ -1,3 +1,8 @@
+---
+title: "TPS and tick time"
+order: 2
+published: true
+---
 
 [TPS](/mod/hybox/reading-a-report#tps) and [tick time](/mod/hybox/reading-a-report#tick-time) are the first two numbers in every Hybox report.
 

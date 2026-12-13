@@ -1,3 +1,8 @@
+---
+title: "Triggers"
+order: 2
+published: true
+---
 
 A trigger asks Hybox to save a bundle. Defaults are in [Configuration](/mod/hybox/configuration#trigger). Keys are under `Trigger` unless they start with `Jfr`.
 

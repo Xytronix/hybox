@@ -1,3 +1,8 @@
+---
+title: "Configuration"
+order: 1
+published: true
+---
 
 Settings live in `mods/Xytronix_Hybox/hybox.json`, written with defaults on first start. Edit it and run `/hybox reload`, or use `/hybox settings` in game, which saves the fields you changed and reloads. The reload reply lists what changed and what needs a restart. A reload is refused while a capture or profile runs.
 

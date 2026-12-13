@@ -1,3 +1,8 @@
+---
+title: "Privacy"
+order: 4
+published: true
+---
 
 A bundle describes your server in detail. Review it before you share it. See [Sharing a bundle](/mod/hybox/using-hybox#sharing-a-bundle).
 
