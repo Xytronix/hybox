@@ -1,4 +1,3 @@
-# Memory and GC
 
 Most memory questions come down to one choice: add RAM, or fix what uses it. This page shows how to tell from a Hybox report. Linked words are explained under [Terms](/mod/hybox/reading-a-report#terms).
 

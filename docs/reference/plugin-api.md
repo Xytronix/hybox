@@ -1,4 +1,3 @@
-# Plugin API
 
 A mod can add metrics, timeline events and settings to Hybox reports by writing JDK Flight Recorder (JFR) events. This is the recommended way: the mod needs no Hybox JAR or dependency, and any JFR tool reads the same events. A plugin can also add report sections, counters, gauges, timeline events, bundle files and config files through `io.github.xytronix.hybox.hytale.HyboxApi`.
 

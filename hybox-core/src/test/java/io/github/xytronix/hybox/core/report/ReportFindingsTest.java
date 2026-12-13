@@ -283,7 +283,7 @@ class ReportFindingsTest {
         // The wiki page slug is "reading-a-report". The wiki gives headings GitHub style ids: lower case,
         // punctuation dropped, spaces as hyphens.
         Set<String> ids = new LinkedHashSet<>();
-        for (String line : Files.readAllLines(Path.of("..", "docs", "reading-a-report.md"), StandardCharsets.UTF_8)) {
+        for (String line : Files.readAllLines(Path.of("..", "docs", "server-owners", "reading-a-report.md"), StandardCharsets.UTF_8)) {
             if (line.startsWith("#")) {
                 String text = line.replaceFirst("^#+\\s+", "").replace("`", "").strip().toLowerCase(java.util.Locale.ROOT);
                 ids.add(text.replaceAll("[^\\p{L}\\p{N}_ -]", "").replace(' ', '-'));

@@ -1,4 +1,3 @@
-# Troubleshooting
 
 Start with `/hybox status --verbose`. `<...>` marks a part that changes. Messages that explain themselves are not listed.
 

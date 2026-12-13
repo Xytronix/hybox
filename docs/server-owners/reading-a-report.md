@@ -1,4 +1,3 @@
-# Reading a report
 
 `report.html` opens on the incident: what fired, when, and in which world. This page explains what the report does not say on screen.
 

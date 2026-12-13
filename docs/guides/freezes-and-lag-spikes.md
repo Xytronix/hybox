@@ -1,4 +1,3 @@
-# Freezes and lag spikes
 
 Diagnosis names the most likely cause of a freeze, of slow ticks and of GC pressure. This page says what to do for each one. Open the newest incident with `/hybox incident` and read Diagnosis first. If the cause is unclear or the bundle missed the moment, capture again with `/hybox profile lag`. See [Profiling](/mod/hybox/using-hybox#profiling).
 
