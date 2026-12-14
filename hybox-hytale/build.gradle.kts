@@ -8,6 +8,7 @@ import org.gradle.api.tasks.testing.Test
 
 plugins {
     java
+    `maven-publish`
     id("sh.harold.hytale.run")
 }
 
@@ -88,5 +89,34 @@ tasks.named<Jar>("jar") {
     from(project(":hybox-core").the<JavaPluginExtension>().sourceSets.getByName("main").output)
     manifest {
         attributes((if (hytaleChannel == "release") "Hytale-Release" else "Hytale-Pre-Release") to hytaleVersion)
+    }
+}
+
+val sourcesJar = tasks.register<Jar>("sourcesJar") {
+    archiveBaseName.set("Hybox")
+    archiveClassifier.set("sources")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.get().allSource)
+    from(project(":hybox-core").the<JavaPluginExtension>().sourceSets.getByName("main").allSource)
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("hybox") {
+            artifactId = "hybox"
+            artifact(tasks.named("jar"))
+            artifact(sourcesJar)
+            pom {
+                name.set("Hybox")
+                description.set("Hybox plugin JAR with the HyboxApi for Hytale plugins")
+                url.set("https://github.com/Xytronix/hybox")
+                licenses {
+                    license {
+                        name.set("MIT")
+                        url.set("https://github.com/Xytronix/hybox/blob/main/LICENSE")
+                    }
+                }
+            }
+        }
     }
 }
