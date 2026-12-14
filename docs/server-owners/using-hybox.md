@@ -46,9 +46,9 @@ Online players with `.incident` get a toast and chat line at each step:
 
 - Accepted: "Degraded incident: World default stopped responding for 2.1 s. Hybox is saving the bundle now."
 - Saved: "Critical incident saved: World default stopped responding for 4 min 20 s. Open it with /hybox incident."
-- Failed or canceled: "<Severity> incident: <headline>. Hybox could not save the bundle. See the server log."
+- Failed or canceled: `"<Severity> incident: <headline>. Hybox could not save the bundle. See the server log."`
 
-Alerts pause for 5 minutes unless severity rises. Manual captures and profiles skip staff alerts. [Discord](/mod/hybox/privacy#discord) has separate rules.
+Alerts pause for 5 minutes unless severity rises. The next alert adds how many incidents it skipped. Manual captures and profiles skip staff alerts. [Discord](/mod/hybox/privacy#discord) has separate rules.
 
 ## Profiling
 
@@ -67,13 +67,13 @@ Recordings grow about three times as fast, with no measurable running cost.
 
 ### Incidents during a profile
 
-An incident saves immediately with profile detail and a "During profile" label. The profile continues and marks the incident on its charts.
+An incident saves immediately with profile detail and a "During profile" label naming the mode. The profile continues and marks the incident on its charts.
 
 If an incident is saving, the command and dashboard say "Profile queued, starts once the incident is saved."
 
 ### Canceling
 
-Use `/hybox profile cancel` or **Cancel** for a running or queued profile. The incident is never delayed or dropped. Expect "Profile canceled. Nothing was saved. Started by <name>." or "Queued profile canceled. It never started. Started by <name>." Console starts show "the console" as the name.
+Use `/hybox profile cancel` or **Cancel** for a running or queued profile, or one waiting behind an incident. That incident is never delayed or dropped. Expect `"Profile canceled. Nothing was saved. Started by <name>."` or `"Queued profile canceled. It never started. Started by <name>."` Console starts show "the console" as the name.
 
 ## Trends
 

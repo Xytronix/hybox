@@ -43,7 +43,7 @@ Confidence is clear, likely or no clear cause. If unclear, record the next freez
 
 **GC or heap pressure**: a mod's own code allocated at least 10% of sampled memory. Otherwise Diagnosis names the engine subsystem that allocated most.
 
-Select the "i" for measurements and thresholds. Sample-based findings need 300 CPU or allocation samples. Mod findings count only [own code](#cpu-and-memory-by-mod).
+Select the "i" for measurements and thresholds. Hover dotted words for definitions. Sample-based findings need 300 CPU or allocation samples. Mod findings count only [own code](#cpu-and-memory-by-mod).
 
 | Other finding | When it appears |
 | --- | --- |
@@ -74,7 +74,7 @@ Only lock waits of at least 500 ms count. Deadlocks, blocked threads, mods built
 ### Compared with history
 
 - **Usual for this server** needs `Metrics.Enabled` and samples at this time on 3 of the last 7 days. Until then you'll see "Not enough history yet". A value at least 25% above the 95th percentile of those samples is marked unusual. For TPS, it's below 75% of the 5th percentile.
-- **Similar incidents** counts matching automatic bundles over 7 and 30 days.
+- **Similar incidents** counts automatic bundles over 7 and 30 days with the same trigger, or the same world for freezes, slow ticks and world failures.
 
 ## Tick time and TPS
 
@@ -84,7 +84,8 @@ See [TPS and tick time](/mod/hybox/tps-and-tick-time). The lighter line shows ea
 
 - Hover for values. Click or press Enter to pin them. **Busiest code here** shows the top three methods within a 5-second window.
 - Drag to zoom in, double-click to zoom out or use **Zoom to ±30 s**. Keys `+`, `-`, `0` and arrows also zoom and move.
-- Constant values appear as text in reports, trends and in game. Expand "1 chart without change" or "<n> charts without change" for entries like "GC pause: 0 ms the whole time."
+- Constant values appear as text in reports, trends and in game. Expand `"1 chart without change"` or `"<n> charts without change"` for entries like "GC pause: 0 ms the whole time."
+- The event row counts events by kind. Turn off a kind to hide it across all charts.
 
 Charts start at zero. A rare peak far above the rest caps the chart, and a triangle marks it with a label such as "117.2 ms off scale". Hover for the actual value. Tick time, GC pause, allocation rate, network, heap, loaded chunks and sections and queued packets switch to "log scale" when the peak reaches 100 times the median positive value. Use **Linear** or **Log** in `report.html` and `trend-report.html` to override this. In game it's automatic.
 

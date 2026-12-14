@@ -22,7 +22,7 @@ At startup and reload, positive values outside a range use the nearest limit. Hy
 | `MaxSizeBytes` | integer ≥ 0 | `268435456` = 256 MiB | 16 MiB to 8 GiB | restart | Disk limit, unlimited at `0` |
 | `RecordingName` | string | `"hybox"` | | restart | JFR recording name |
 | `DisabledEvents` | list of strings | `[]` | | restart | JFR events to disable, with no warning for misspellings |
-| `Configuration` | string | `"default"` | | restart | JFR preset |
+| `Configuration` | string | `"default"` | | restart | JFR preset, falling back to `profile`, then no preset |
 | `SampleInterval` | duration | 10 seconds | 5 seconds to 5 minutes | restart | Sample ticks, players, plugin gauges and health. `0` uses 5 seconds. |
 | `SnapshotInterval` | duration ≥ 0 | 10 minutes | 0 to 1 day | restart | Write `live/rolling.jfr` for crash recovery unless `0`. |
 | `OldObjectSampling` | boolean | `true` | | restart | Record allocation sites for long-lived objects. |

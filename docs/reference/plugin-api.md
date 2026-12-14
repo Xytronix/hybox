@@ -22,7 +22,7 @@ The second category entry names the mod. A matching loaded plugin supplies its I
 
 Character limits: 48 for mod names, 64 for metric and setting names, 40 for action categories and 200 for messages and setting values. Hybox reads up to 64 metrics and 128 settings per mod and the last 2,000 actions. Action messages and setting values are [masked](/mod/hybox/privacy#masking-and-redaction).
 
-[`Metrics.Prometheus.Enabled`](/mod/hybox/configuration#metrics) exports metric events on `/metrics` except those in `Jfr.DisabledEvents`.
+[`Metrics.Prometheus.Enabled`](/mod/hybox/configuration#metrics) exports metric events on `/metrics`. Events in `Jfr.DisabledEvents` are not written by Hybox's recording.
 
 JFR writes only during recording. Schedule metrics with a period like `@Period("5 s")` and settings with `@Period("beginChunk")` to cover every chunk.
 
@@ -83,7 +83,7 @@ For optional support, use `OptionalDependencies` and load the class with `HyboxA
 
 ## Methods
 
-All methods are static and thread-safe. Pass your plugin name first, up to 48 characters. At each owner's limit, `register*` throws `IllegalStateException` and `record*` ignores new names.
+All methods are static and thread-safe. Pass your plugin name first, up to 48 characters. Hybox replaces `/` with `_` in it. Metric names are cut to 64 characters. At each owner's limit, `register*` throws `IllegalStateException` and `record*` ignores new names.
 
 | Method | Limit | Behavior |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Recorded metrics appear in reports and enabled [Prometheus metrics](/mod/hybox/c
 
 Both APIs chart gauges as recorded and counters as a rate per second. Counters reported once are listed with their total, and metrics at zero the whole time are listed by name. Reports chart up to 64 metrics and list totals for the rest. In game, the two metrics with the most events get charts.
 
-`registerExtras` and `registerConfig` return inactive handles when Hybox isn't running or `Capture.AllowPluginExtras` or `Capture.AllowModConfigOptIn` is off.
+`registerExtras` returns an inactive handle when Hybox isn't running or `Capture.AllowPluginExtras` is off. `registerConfig` does the same for `Capture.AllowModConfigOptIn`.
 
 On plugin shutdown, call `unregister()` or `close()` on each `HyboxApi.Registration`, or call `clearPlugin` once.
 

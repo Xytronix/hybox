@@ -36,19 +36,19 @@ History in the report can include usual values for this time of day and the time
 | Mixins | Mixin details and methods changed by multiple mods |
 | Tick systems, Entities, Heartbeats, Thread progress, Memory pools, Stalled thread, Deadlock cycle | Engine and thread state |
 | Start command | Recorded arguments with shortened paths and [private values hidden](#paths-and-start-arguments) |
-| Heap histogram | Class names, counts and sizes |
-| `config.json` | With `Capture.IncludeServerConfig`, with `"Password"` values and `AuthCredentialStore` replaced by `<redacted>` |
-| Mod config files | With `Capture.IncludeModConfigs`, up to 12 files |
+| Heap histogram | Class names, counts and sizes with `Capture.HeapHistogram` |
+| `config.json` | With `Capture.IncludeServerConfig`, up to 96 KiB with `"Password"` values and `AuthCredentialStore` replaced by `<redacted>` |
+| Mod config files | With `Capture.IncludeModConfigs`, up to 12 files of 96 KiB each |
 | Plugin sections | Key and value pairs from plugins |
 | Mod settings | Last value per [JFR setting](/mod/hybox/plugin-api#jfr-events) |
 
-**Mod configs:** Only [redact patterns](#redaction) remove secrets. Check `config.json` and `<name>.json` in each folder directly under `mods/`.
+**Mod configs:** Only [redact patterns](#redaction) remove secrets. Check `config.json` and `<name>.json` in each folder directly under `mods/`. `<name>` is the lowercase part after the folder's last underscore.
 
 **Mixins:** Hyinit adds its and Mixin's versions, early plugin JARs with SHA-256 hashes, configs, recorded problems with stack traces and each added or changed method. Other loaders can add their version, configs and Mixin classes.
 
 ## Masking and redaction
 
-Hybox filters `incident.json`, `report.html`, `env/`, report sections, headlines and text attachments such as `.txt`, `.json`, `.log`, `.yml` or `.csv`. [Recordings](#the-recording) have separate rules. Other binary files pass through unchanged.
+Hybox filters `incident.json`, `report.html`, `env/`, report sections, headlines and attachments ending in `.txt`, `.json`, `.html`, `.log`, `.properties`, `.xml`, `.yaml`, `.yml`, `.cfg` or `.csv`. [Recordings](#the-recording) have separate rules. Other files pass through unchanged.
 
 Only text values change in `incident.json` and report data. Keys, numbers, booleans and `null` stay.
 
@@ -127,6 +127,6 @@ Hybox removes environment variables, system properties, agents, JVM options, pro
 
 ## Discord
 
-With `Discord.WebhookUrl` set, Hybox posts when it accepts an automatic trigger, before the post-incident wait. The message has the server name in bold, severity, headline, world and incident ID, ending "Hybox is saving the bundle now." After saving, it posts the final headline, a `Cause:` or `Notable:` line and the first `Next step:`. Manual captures and profiles send only the saved message. After an initial alert, a failed capture sends "<Severity> incident not saved" and points to the server log.
+With `Discord.WebhookUrl` set, Hybox posts when it accepts an automatic trigger, before the post-incident wait. The message has the server name in bold, severity, headline, world and incident ID, ending "Hybox is saving the bundle now." After saving, it posts the final headline, a `Cause:` or `Notable:` line and the first `Next step:`. Manual captures and profiles send only the saved message. After an initial alert, a failed capture sends `"<Severity> incident not saved"` and points to the server log.
 
 Hybox masks and redacts the headline, cause and next step. It uploads no files and mentions nobody, even with `@everyone` in a headline. [Copy summary](/mod/hybox/reading-a-report#sharing-a-report) uses only masked report text.

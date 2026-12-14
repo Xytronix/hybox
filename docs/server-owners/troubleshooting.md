@@ -41,8 +41,8 @@ Run `/hybox status --verbose`. `<...>` marks variable text.
 | --- | --- |
 | `Capture skipped. Another capture ran too recently. See the cooldown in /hybox settings.` | Wait out `Trigger.Cooldown`. |
 | `Capture skipped. Recording storage is full. Run /hybox status --verbose.` | See the next two rows. |
-| `Combined staging byte budget reached at <directories>. <...>` | Clear `temp/` and `live/recover/` or raise `Retention.StagingMaxTotalBytes`. |
-| `Retained JFR repository age or byte budget reached. <...>` | Clear crashed repositories listed in `live/jfr-session` or raise `Retention.RepositoryMaxTotalBytes` or `RepositoryMaxAge`. |
+| `Combined staging byte budget reached at <directories>. <...>` | Check `temp/` and `live/recover/`, then delete old recordings or raise `Retention.StagingMaxTotalBytes`. |
+| `Retained JFR repository age or byte budget reached. <...>` | Check the crashed repositories listed in `live/jfr-session`, then delete them or raise `Retention.RepositoryMaxTotalBytes` or `RepositoryMaxAge`. |
 | `Capture failed. Run /hybox status --verbose for the reason.` | Look for `Capture pipeline failed.` in the server log. |
 | `Preserved recording <path> at <path> for recovery or inspection.` | Hybox retries it at startup. |
 | `Rolling snapshot writer disabled to preserve an unrecovered recording at <path>` | Fix `live/` permissions, then restart. |

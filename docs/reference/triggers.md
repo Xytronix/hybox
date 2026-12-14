@@ -27,6 +27,7 @@ Keys below are under `Trigger` unless prefixed with `Jfr`. See [defaults and ran
 
 **Every 5 seconds:** Hybox checks deadlocks, heap, GC, CPU and network.
 
+- Heap uses the old generation pool's maximum, or the first heap pool without one.
 - GC counts pauses, excluding concurrent collectors.
 - Network uses each direction's highest rate across interfaces.
 
