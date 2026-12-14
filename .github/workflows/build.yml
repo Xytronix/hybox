@@ -71,3 +71,51 @@ jobs:
           path: hybox-hytale/build/libs/Hybox-*.jar
           if-no-files-found: error
           retention-days: 7
+
+  released:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: release
+            java: "25"
+          - channel: pre-release
+            java: "27"
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Setup JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Resolve the newest Hytale ${{ matrix.channel }}
+        run: |
+          base="https://maven.hytale.com/${{ matrix.channel }}/com/hypixel/hytale/Server"
+          version=$(curl -fsSL "$base/maven-metadata.xml" | sed -n 's:.*<latest>\(.*\)</latest>.*:\1:p')
+          [[ $version =~ ^[0-9][0-9A-Za-z._-]*$ ]]
+          echo "Hytale ${{ matrix.channel }}: $version" | tee -a "$GITHUB_STEP_SUMMARY"
+          curl -fsSL "$base/$version/Server-$version.jar" -o "$RUNNER_TEMP/server.jar"
+      - name: Fetch the latest releases
+        run: |
+          mkdir -p "$RUNNER_TEMP/check/mods"
+          for repo in IroriPowered/hyinit Xytronix/hybox; do
+            echo "$repo $(gh release view --repo "$repo" --json tagName --jq .tagName)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          gh release download --repo IroriPowered/hyinit --pattern 'Hyinit-*.jar' --output "$RUNNER_TEMP/Hyinit.jar"
+          gh release download --repo Xytronix/hybox --pattern '*.jar' --dir "$RUNNER_TEMP/check/mods"
+      - name: Strict Hyinit check of the released JAR
+        working-directory: ${{ runner.temp }}/check
+        run: >-
+          "$JAVA_HOME/bin/java" -jar "$RUNNER_TEMP/Hyinit.jar" --check-mods --strict
+          --report=report.json --server-jar "$RUNNER_TEMP/server.jar"
+      - name: Capture the check report
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Released-${{ matrix.channel }}
+          path: ${{ runner.temp }}/check/report.json
+          if-no-files-found: ignore
