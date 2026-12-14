@@ -6,8 +6,9 @@ Download `Hybox-X.X.X.jar` from the [releases](https://github.com/Xytronix/hybox
 
 Read the [documentation](https://wiki.hytalemodding.dev/mod/hybox) for installation, configuration, triggers, privacy and the plugin API.
 
+[MIT license](LICENSE). Fork of [Blackbox](https://github.com/ZECHEESELORD/blackbox).
+
 ## Building
 
-Run `./gradlew clean build` with Java 27. The JAR targets Java 25 and lands in `hybox-hytale/build/libs`. It builds against the newest Hytale Server release on [maven.hytale.com](https://maven.hytale.com/release/com/hypixel/hytale/Server/maven-metadata.xml). Add `-PhytaleChannel=pre-release` for the newest pre-release, written to `hybox-hytale/build/pre-release/libs`. Add `-PhytaleVersion=<version>` for an exact version.
+Run `./gradlew clean build` with Java 27. The JAR targets Java 25 and lands in `hybox-hytale/build/libs`. It builds against the newest Hytale Server release on [maven.hytale.com](https://maven.hytale.com/release/com/hypixel/hytale/Server/maven-metadata.xml). Add `-PhytaleChannel=pre-release` for the newest pre-release, written to `hybox-hytale/build/pre-release/libs`. Add `-PhytaleVersion=<version>` for an exact version. The JAR manifest records the Hytale version it was built against as `Hytale-Release` or `Hytale-Pre-Release`.
 
-[MIT license](LICENSE). Fork of [Blackbox](https://github.com/ZECHEESELORD/blackbox).

@@ -39,7 +39,7 @@
 - One jar runs on Hytale 0.7.7 and later and on 0.8.0 pre-releases from pre-release 5, including 0.8.0-pre.6. On 0.8 the server no longer warns that Hybox is out of date.
 - New installs have `Capture.IncludeServerLog`, `Metrics.Enabled` and `Jfr.OldObjectSampling` on. An existing `hybox.json` keeps its values, so turn them on yourself for the masked server log in bundles, trends and usual values in reports, and where long-lived objects were allocated.
 - The `default` JFR preset records less: no thread sleep, monitor wait or native method samples, and lock waits only from 500 ms. Recordings under load are about a third of the size. Set `Jfr.Configuration` to `"profile"` to record everything.
-- Settings have [allowed ranges](https://wiki.hytalemodding.dev/mod/hybox/configuration#allowed-ranges). A value outside its range is used as the nearest allowed value, with one warning in the server log. `hybox.json` is not changed, and `0` still turns things off.
+- Settings have [allowed ranges](https://wiki.hytalemodding.dev/mod/hybox/configuration). A value outside its range is used as the nearest allowed value, with one warning in the server log. `hybox.json` is not changed, and `0` still turns things off.
 - `/hybox profile` takes a mode, `lag` or `memory`. Without one it records `lag`, which has everything the old profile had.
 - Discord messages start with the server name and read `<Severity> incident: <headline>`, with the world, incident id, first evidence line and first next step on the next line. Scripts that matched `DEGRADED: <headline>` need the new form.
 - Players online, the `hybox_players` gauge and the player drop trigger use the server's count of connected players, so players moving between worlds or still loading count.
