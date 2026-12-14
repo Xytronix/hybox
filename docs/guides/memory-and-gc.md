@@ -6,7 +6,7 @@ published: true
 
 ## Heap goes up and down
 
-Check the [post-GC floor](/mod/hybox/reading-a-report#post-gc-floor), not just the peak. Hybox shows the lowest heap use in the recording.
+Check the [post-GC floor](/mod/hybox/reading-a-report#post-gc-floor), not just the peak.
 
 | Peak | Floor | Max | What it means |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ Raise `-Xmx` only if all three apply:
 - Load grew, for example with more players or chunks.
 - The machine has enough free RAM to keep `-Xmx` well below it.
 
-In containers, aim for about 75% of the memory limit. Diagnosis warns above 90%. The container can kill the server.
+In containers, aim for about 75% of the memory limit. Near the limit, the container can kill the server.
 
 ## When more RAM does not help
 
@@ -40,9 +40,7 @@ In containers, aim for about 75% of the memory limit. Diagnosis warns above 90%.
 
 ## Leaks
 
-1. Run `/hybox trend --days=7` with `Metrics.Enabled` on, the default. Look for daily rises in the heap chart's low points.
-2. Run `/hybox profile memory --minutes=30` while usage climbs. **Saving during a memory profile or ending it pauses the server for up to 1 second.** `/hybox histogram` can pause it for several seconds.
-3. Open **Long-lived allocations** in the bundle. Follow the path to the GC root to find the field and mod keeping each object alive.
+1. Run `/hybox trend --days=7` and look for daily rises in the heap chart's low points.
+2. Run [`/hybox profile memory --minutes=30`](/mod/hybox/using-hybox#profiling) while usage climbs.
+3. Open **Long-lived allocations** and follow the path to the GC root to find the field and mod keeping each object alive.
 4. [Share the bundle](/mod/hybox/using-hybox#sharing-a-bundle) with the mod author.
-
-See [Memory](/mod/hybox/reading-a-report#memory) and [CPU and memory by mod](/mod/hybox/reading-a-report#cpu-and-memory-by-mod) for report fields.

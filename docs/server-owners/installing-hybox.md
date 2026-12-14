@@ -21,13 +21,13 @@ All paths start at `mods/Xytronix_Hybox/`.
 | Path | Contents |
 | --- | --- |
 | `hybox.json` | [Settings](/mod/hybox/configuration) with defaults on first start |
-| `incidents/incident-<id>.zip` | Incident bundles. |
+| `incidents/incident-<id>.zip` | Incident bundles |
 | `temp/` | Active captures, with unbundled recordings in `temp/failed/` or `temp/pending/` |
 | `live/rolling.jfr` | Crash recovery snapshot |
 | `live/recover/`, `live/jfr-session` | Recovery files and the previous recording's location |
 | `live/hyinit.json` | Mixin details from startup for crash reports |
-| `metrics/health-<yyyyMMdd>.csv` | Health metrics, one file per UTC day. |
-| `trend-report.html` | Written by `/hybox trend` from the console. |
+| `metrics/health-<yyyyMMdd>.csv` | Health metrics, one file per UTC day |
+| `trend-report.html` | Written by `/hybox trend` from the console |
 
 ## Permissions
 

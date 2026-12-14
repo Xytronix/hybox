@@ -4,45 +4,35 @@ order: 2
 published: true
 ---
 
-Each trigger requests a bundle. Keys below are under `Trigger` unless prefixed with `Jfr`. See [defaults and ranges](/mod/hybox/configuration#trigger).
+Keys below are under `Trigger` unless prefixed with `Jfr`. See [defaults and ranges](/mod/hybox/configuration#trigger).
 
 ## Detectors
 
-| Trigger | Fires when | Severity |
-| --- | --- | --- |
-| `HEARTBEAT_STALL` | A world's oldest unanswered heartbeat reaches `StallDegradedMs`. | Degraded, critical at `StallCriticalMs` |
-| `TICK_DEGRADED` | A world's average tick time reaches `TickAvgDegradedMs`. | Degraded, critical at `TickAvgCriticalMs` |
-| `WORLD_FAILURE` | Hytale removes a world after an exception outside shutdown. | Critical, always enabled |
-| `DEADLOCK` | The set of deadlocked threads changes and isn't empty. | Critical |
-| `HEAP_PRESSURE` | Post-GC usage stays at or above `HeapPressurePct` for `HeapPressureSustain`. | Degraded, critical at 97% |
-| `GC_PRESSURE` | Pauses take at least `GcPressurePct` of `GcPressureWindow` with at least 80% sample coverage. | Degraded |
-| `CPU_SATURATION` | Server process CPU stays at or above `CpuSaturationPct` for `CpuSaturationSustain`. | Degraded |
-| `NET_SATURATION` | Inbound reaches `NetInMbps` or outbound reaches `NetOutMbps` for `NetSustain`. | Degraded |
-| `PLAYER_DROP` | Players fall at least `PlayerDropPct` percent from a peak of at least `PlayerDropMinPlayers` within `PlayerDropWindow`. | Degraded |
-| `LOG_ERROR` | A non-Hybox `SEVERE` log record passes the [filters](#log-error-filters). | Degraded |
-| `MANUAL` | `/hybox dump`, dashboard capture or profile | Info |
-| `UNCLEAN_SHUTDOWN` | Startup recovers a crashed run. | Degraded |
+| Trigger | Fires when | Severity | Debounce scope |
+| --- | --- | --- | --- |
+| `HEARTBEAT_STALL` | A world's oldest unanswered heartbeat reaches `StallDegradedMs`. | Degraded, critical at `StallCriticalMs` | World |
+| `TICK_DEGRADED` | A world's 1-minute average tick time reaches `TickAvgDegradedMs`. | Degraded, critical at `TickAvgCriticalMs` | World |
+| `WORLD_FAILURE` | Hytale removes a world after an exception outside shutdown. | Critical, always enabled | World |
+| `DEADLOCK` | The set of deadlocked threads changes and isn't empty. | Critical | `jvm` |
+| `HEAP_PRESSURE` | Post-GC usage stays at or above `HeapPressurePct` for `HeapPressureSustain`. | Degraded, critical at 97% | `jvm` |
+| `GC_PRESSURE` | Pauses take at least `GcPressurePct` of `GcPressureWindow` with at least 80% sample coverage. | Degraded | `jvm` |
+| `CPU_SATURATION` | Server process CPU stays at or above `CpuSaturationPct` for `CpuSaturationSustain`. | Degraded | `jvm` |
+| `NET_SATURATION` | Inbound reaches `NetInMbps` or outbound reaches `NetOutMbps` for `NetSustain`. | Degraded | `net` |
+| `PLAYER_DROP` | Players fall at least `PlayerDropPct` percent from a peak of at least `PlayerDropMinPlayers` within `PlayerDropWindow`. | Degraded | `server` |
+| `LOG_ERROR` | A non-Hybox `SEVERE` log record passes the [filters](#log-error-filters). | Degraded | `server` |
+| `MANUAL` | `/hybox dump`, dashboard capture or profile | Info | `server` |
+| `UNCLEAN_SHUTDOWN` | Startup recovers a crashed run. | Degraded | `server` |
 
-**Heartbeats:** Every 250 ms, or a quarter of `StallDegradedMs` below 1 second. The bundle and saved alert use the final stall duration and severity. An unanswered heartbeat shows "still frozen when the bundle was saved".
-
-**Slow ticks:** [Auto limits](/mod/hybox/configuration#trigger) follow each world's tick budget. Fixed limits use milliseconds.
+**Heartbeats and slow ticks:** Checked every 250 ms, or a quarter of `StallDegradedMs` below 1 second. The saved bundle uses the final stall duration and severity. An unanswered heartbeat shows "still frozen when the bundle was saved". [Auto tick limits](/mod/hybox/configuration#trigger) follow each world's tick budget.
 
 **Every 5 seconds:** Hybox checks deadlocks, heap, GC, CPU and network.
 
-- Heap uses the old or tenured pool's maximum, falling back to the first heap pool.
-- GC counts pauses, excluding collectors named with `cycles` or `concurrent`.
-- Network uses each direction's highest rate across interfaces, ignoring JFR samples over 15 seconds old.
+- GC counts pauses, excluding concurrent collectors.
+- Network uses each direction's highest rate across interfaces.
 
-**Player drop:** Every `Jfr.SampleInterval`, including connected players loading or changing worlds.
+**Player drop:** Every `Jfr.SampleInterval`, counting players loading or changing worlds.
 
 Detectors fire once per problem. Tick, heap, GC, CPU and network re-arm below 90% of threshold. Heartbeat re-arms when the world responds, player drop when the drop condition clears.
-
-| Debounce scope | Triggers |
-| --- | --- |
-| World name | `HEARTBEAT_STALL`, `TICK_DEGRADED`, `WORLD_FAILURE` |
-| `jvm` | `DEADLOCK`, `HEAP_PRESSURE`, `GC_PRESSURE`, `CPU_SATURATION` |
-| `net` | `NET_SATURATION` |
-| `server` | All others |
 
 ### Log error filters
 
