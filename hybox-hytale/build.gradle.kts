@@ -12,7 +12,6 @@ plugins {
     id("sh.harold.hytale.run")
 }
 
-// Builds against the newest Hytale Server on the selected maven.hytale.com channel unless an exact version is given.
 val hytaleVersionOverride = listOf("hytaleVersion", "hytaleServerVersion")
     .mapNotNull { property -> providers.gradleProperty(property).orNull?.trim()?.takeIf(String::isNotEmpty) }
     .distinct()
@@ -44,7 +43,6 @@ val resolvedHytaleVersion by lazy {
 val hytaleVersion = providers.provider { resolvedHytaleVersion }
 val hytaleServer = hytaleVersion.map { "com.hypixel.hytale:Server:$it" }
 
-// Pre-release builds get their own output so they never replace the release JAR.
 if (hytaleChannel == "pre-release") {
     layout.buildDirectory.set(layout.projectDirectory.dir("build/pre-release"))
 }

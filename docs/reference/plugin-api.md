@@ -13,7 +13,7 @@ Give each event the category `{"Mods", "<Mod name>"}`. Hybox recognizes three sh
 | Shape | Fields | In the report |
 | --- | --- | --- |
 | Metric | `name`: string, `kind`: `counter` or `gauge` string, `value`: number | [Chart](#methods) under Plugin metrics |
-| Action | `category` and `message`: strings | Marker on every chart, legend entry per mod and in-game event under Key metrics |
+| Action | `category` and `message`: strings | Action markers appear on `report.html` charts only. Hybox groups nearby events of the same kind, then keeps the newest 120 markers across all kinds. The four mods with the most actions in those markers get separate legend entries. The rest share other mods. |
 | Setting | `name`: string, `value`: string, number or boolean | Last value per name in the Plugins card "`<mod>` settings" |
 
 Send the change since the previous event for counters and the current value for gauges. Write only nondefault settings and version or state rows.
@@ -61,7 +61,7 @@ Give settings their own periodic hook. Remove each hook with `FlightRecorder.rem
 
 ## HyboxApi setup
 
-Hybox isn't on Maven. Download the [release JAR](https://github.com/Xytronix/hybox/releases) into your project's `libs/` and add it as a dependency:
+Download the [release JAR](https://github.com/Xytronix/hybox/releases) into your project’s `libs/` and add it as a `compileOnly` dependency. Replace `<version>` with the version you downloaded.
 
 ```kotlin
 dependencies {
@@ -79,7 +79,7 @@ In `manifest.json`:
 }
 ```
 
-For optional support, use `OptionalDependencies` and load the class with `HyboxApi` calls only when Hybox is installed. Register in `start()`.
+For optional support, use `OptionalDependencies`. Keep all references to Hybox types in an optional integration class. Load it only if `PluginManager.get().getPlugin(new PluginIdentifier("Xytronix", "Hybox"))` is not `null`. Register in `start()`.
 
 ## Methods
 

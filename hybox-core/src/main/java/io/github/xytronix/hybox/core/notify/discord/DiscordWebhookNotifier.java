@@ -30,6 +30,7 @@ import io.github.xytronix.hybox.core.incident.IncidentReport;
 import io.github.xytronix.hybox.core.incident.Severity;
 import io.github.xytronix.hybox.core.json.JsonScanner;
 import io.github.xytronix.hybox.core.json.JsonWriter;
+import io.github.xytronix.hybox.core.report.WorldNames;
 
 /**
  * Sends incident notifications to a Discord webhook.
@@ -288,7 +289,7 @@ public final class DiscordWebhookNotifier implements IncidentNotifier {
 
     private static String where(IncidentMetadata meta) {
         String world = meta.world();
-        boolean hasWorld = world != null && !world.isBlank() && !world.equalsIgnoreCase("server");
+        boolean hasWorld = WorldNames.isWorld(world);
         return (hasWorld ? "World " + line(world) + ", incident " : "Incident ") + meta.id().value() + ".";
     }
 

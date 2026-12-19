@@ -16,6 +16,23 @@ import org.junit.jupiter.api.io.TempDir;
 class RetentionManagerTest {
 
     @Test
+    void zeroAgeStatusMatchesEnforcementAndProtectsNewest(@TempDir Path dir) {
+        createIncidentZip(dir, "incident-20260111-010000.000Z-000001.zip", 10);
+        createIncidentZip(dir, "incident-20260111-010001.000Z-000002.zip", 10);
+        java.util.List<String> warnings = new java.util.ArrayList<>();
+        RetentionManager manager = managerCollecting(warnings);
+        RetentionPolicy policy = new RetentionPolicy(0, 0, Duration.ZERO);
+        RetentionUsage usage = manager.usage(dir, policy);
+        assertEquals(1, usage.expired());
+        assertTrue(RetentionText.limits(policy).contains("only the newest"));
+        assertTrue(RetentionText.usage(usage).contains("only the newest"));
+        assertEquals(1, manager.enforce(dir, policy).removed(RetentionStats.Rule.AGE));
+        assertEquals(0, manager.usage(dir, policy).expired());
+        assertTrue(Files.exists(dir.resolve("incident-20260111-010001.000Z-000002.zip")));
+        assertEquals(java.util.List.of(), warnings);
+    }
+
+    @Test
     void enforce_maxCount_deletesOldest(@TempDir Path tempDir) {
         createIncidentZip(tempDir, "incident-20260111-010000.000Z-000001.zip", 10);
         createIncidentZip(tempDir, "incident-20260111-010001.000Z-000002.zip", 10);

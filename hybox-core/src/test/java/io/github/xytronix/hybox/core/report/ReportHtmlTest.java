@@ -45,6 +45,14 @@ class ReportHtmlTest {
     }
 
     @Test
+    void networkScopeIsNotReportedAsAWorld() throws Exception {
+        IncidentMetadata meta = new IncidentMetadata(IncidentIds.next(CLOCK), CLOCK.instant(), Severity.DEGRADED,
+            "NET_SATURATION", "net", "High load");
+        String html = render(new IncidentReport(meta, Map.of()));
+        assertTrue(html.contains("\"world\":null,\"worldShort\":null"));
+    }
+
+    @Test
     void rendersSnapshotDataAndHeader() throws Exception {
         HealthSnapshot snap = new HealthSnapshot(
             30,

@@ -4,9 +4,6 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Defines trigger cooldowns and stall thresholds.
- */
 public record TriggerPolicy(
     Duration cooldown,
     Duration debounce,

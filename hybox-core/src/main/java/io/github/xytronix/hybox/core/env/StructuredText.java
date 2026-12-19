@@ -11,11 +11,17 @@ public final class StructuredText {
         + "|data-tip)=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
     private static final Pattern RAW_ELEMENT = Pattern.compile("<(script|style)\\b[^>]*>.*?</\\1\\s*>",
         Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern JSON_LITERAL =
+        Pattern.compile("-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?|true|false|null");
 
     private StructuredText() {
     }
 
     public static String json(String json, UnaryOperator<String> values) {
+        return json(json, values, null);
+    }
+
+    static String json(String json, UnaryOperator<String> values, Pattern secretKeys) {
         if (json == null || json.isEmpty()) {
             return json;
         }
@@ -31,7 +37,20 @@ public final class StructuredText {
             if (end < 0) {
                 break;
             }
-            if (!isKey(json, end)) {
+            if (isKey(json, end)) {
+                if (secretKeys != null && secretKeys.matcher(decode(json, i + 1, end - 1)).find()) {
+                    int start = json.indexOf(':', end) + 1;
+                    while (start < json.length() && Character.isWhitespace(json.charAt(start))) start++;
+                    int stop = valueEnd(json, start);
+                    if (stop < 0) stop = json.length();
+                    if (!json.startsWith("\"\"", start) && !json.startsWith("null", start)) {
+                        if (out == null) out = new StringBuilder(json.length());
+                        out.append(json, copied, start).append("\"[REDACTED]\"");
+                        copied = stop;
+                    }
+                    end = stop;
+                }
+            } else {
                 String value = decode(json, i + 1, end - 1);
                 String masked = values.apply(value);
                 if (masked != null && !masked.equals(value)) {
@@ -49,6 +68,52 @@ public final class StructuredText {
             return json;
         }
         return out.append(json, copied, json.length()).toString();
+    }
+
+    public static String jsonKeys(String json, UnaryOperator<String> keys) {
+        if (json == null || json.isEmpty()) {
+            return json;
+        }
+        StringBuilder out = null;
+        int copied = 0;
+        int i = 0;
+        while (i < json.length()) {
+            if (json.charAt(i) != '"') {
+                i++;
+                continue;
+            }
+            int end = stringEnd(json, i);
+            if (end < 0) {
+                break;
+            }
+            if (isKey(json, end)) {
+                String key = decode(json, i + 1, end - 1);
+                String masked = keys.apply(key);
+                if (masked != null && !masked.equals(key)) {
+                    if (out == null) {
+                        out = new StringBuilder(json.length());
+                    }
+                    out.append(json, copied, i);
+                    encode(masked, out);
+                    copied = end;
+                }
+            }
+            i = end;
+        }
+        return out == null ? json : out.append(json, copied, json.length()).toString();
+    }
+
+    private static int valueEnd(String json, int start) {
+        if (start == json.length()) return start;
+        return switch (json.charAt(start)) {
+            case '"' -> stringEnd(json, start);
+            case '{', '[' -> jsonEnd(json, start);
+            default -> {
+                int end = start;
+                while (end < json.length() && ",}] \t\r\n".indexOf(json.charAt(end)) < 0) end++;
+                yield end;
+            }
+        };
     }
 
     public static void jsonValues(String json, Consumer<String> visitor) {
@@ -108,6 +173,61 @@ public final class StructuredText {
         }
         markup(html.substring(at), text, out);
         return out.toString();
+    }
+
+    public static boolean isDocument(String text) {
+        if (!isJson(text)) {
+            return false;
+        }
+        Matcher literal = JSON_LITERAL.matcher(text);
+        StringBuilder open = new StringBuilder();
+        int n = text.length();
+        int i = 0;
+        char want = 'v';
+        boolean empty = false;
+        while (true) {
+            while (i < n && Character.isWhitespace(text.charAt(i))) {
+                i++;
+            }
+            if (want == 'e' && open.isEmpty()) {
+                return i == n;
+            }
+            if (i == n) {
+                return false;
+            }
+            char c = text.charAt(i);
+            boolean opened = false;
+            if (empty && c == open.charAt(open.length() - 1)) {
+                open.setLength(open.length() - 1);
+                i++;
+                want = 'e';
+            } else if (want == 'v' && (c == '{' || c == '[')) {
+                open.append(c == '{' ? '}' : ']');
+                i++;
+                want = c == '{' ? 'k' : 'v';
+                opened = true;
+            } else if (want == 'v' || want == 'k') {
+                int end = c == '"' ? stringEnd(text, i)
+                    : want == 'v' && literal.region(i, n).lookingAt() ? literal.end() : -1;
+                if (end < 0) {
+                    return false;
+                }
+                i = end;
+                want = want == 'k' ? 'c' : 'e';
+            } else if (want == 'c' && c == ':') {
+                i++;
+                want = 'v';
+            } else if (want == 'e' && c == open.charAt(open.length() - 1)) {
+                open.setLength(open.length() - 1);
+                i++;
+            } else if (want == 'e' && c == ',') {
+                i++;
+                want = open.charAt(open.length() - 1) == '}' ? 'k' : 'v';
+            } else {
+                return false;
+            }
+            empty = opened;
+        }
     }
 
     public static boolean isJson(String part) {
@@ -171,7 +291,11 @@ public final class StructuredText {
     }
 
     private static String decode(String json, int from, int to) {
-        if (json.indexOf('\\', from) < 0 || json.indexOf('\\', from) >= to) {
+        int slash = from;
+        while (slash < to && json.charAt(slash) != '\\') {
+            slash++;
+        }
+        if (slash == to) {
             return json.substring(from, to);
         }
         StringBuilder out = new StringBuilder(to - from);

@@ -19,7 +19,7 @@ public final class WorldNames {
     private static final String WORLD_THREAD = "WorldThread - ";
     private static final Pattern UUID_SUFFIX = Pattern.compile(
         "-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
-    private static final java.util.Set<String> SCOPES = java.util.Set.of("server", "jvm", "network", "host");
+    private static final java.util.Set<String> SCOPES = java.util.Set.of("server", "jvm", "net", "network", "host");
 
     private final Map<String, String> cased = new LinkedHashMap<>();
     private final Map<String, Integer> stems = new HashMap<>();

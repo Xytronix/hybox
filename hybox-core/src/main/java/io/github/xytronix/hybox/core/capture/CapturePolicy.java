@@ -7,9 +7,6 @@ import java.util.Set;
 import io.github.xytronix.hybox.core.bundle.BundleArtifacts;
 import io.github.xytronix.hybox.core.retention.RetentionPolicy;
 
-/**
- * Capture policy container.
- */
 public record CapturePolicy(
     RetentionPolicy retention,
     boolean enabled,

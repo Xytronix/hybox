@@ -1496,7 +1496,7 @@ const MIXCONF=(()=>{
   return {list,byConfig,modInfo};
 })();
 
-$("#navfoot").innerHTML = `Hybox${D.hyboxVersion?" v"+esc(D.hyboxVersion):""}, <span class="nw">${esc((D.incident.created||"").split(" ")[0])}</span><p>Player names, paths and IP addresses are hidden.</p><p><button type="button" class="navcopy" id="copyMd" data-tip="The whole report as text, for a GitHub issue">Copy full report as text</button></p><p><a href="https://wiki.hytalemodding.dev/mod/hybox/reading-a-report" target="_blank" rel="noopener noreferrer">Reading a report</a></p>`;
+$("#navfoot").innerHTML = `Hybox${D.hyboxVersion?" v"+esc(D.hyboxVersion):""}, <span class="nw">${esc((D.incident.created||"").split(" ")[0])}</span><p>Privacy filters applied. Check the bundle before sharing.</p><p><button type="button" class="navcopy" id="copyMd" data-tip="The whole report as text, for a GitHub issue">Copy full report as text</button></p><p><a href="https://wiki.hytalemodding.dev/mod/hybox/reading-a-report" target="_blank" rel="noopener noreferrer">Reading a report</a></p>`;
 (function(){
   const slot=$("#copySlot");
   if(slot){ slot.innerHTML=`<button type="button" class="copybtn" id="copySum" data-tip="A short summary under 2,000 characters, for one Discord message">${I.copy} Copy summary</button>`; }

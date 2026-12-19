@@ -31,10 +31,10 @@ class HealthGaugesTest {
     @Test
     void incrementDisconnectCountsByReasonAndDefaultsNull() {
         HealthGauges gauges = new HealthGauges();
-        gauges.incrementDisconnect("TIMEOUT");
-        gauges.incrementDisconnect("TIMEOUT");
+        gauges.incrementDisconnect("server");
+        gauges.incrementDisconnect("server");
         gauges.incrementDisconnect(null);
-        assertEquals(2L, gauges.disconnects().get("TIMEOUT"));
+        assertEquals(2L, gauges.disconnects().get("server"));
         assertEquals(1L, gauges.disconnects().get("unknown"));
     }
 

@@ -39,11 +39,6 @@ import io.github.xytronix.hybox.core.trigger.ModulePolicy;
 import io.github.xytronix.hybox.core.trigger.TriggerKind;
 import io.github.xytronix.hybox.core.trigger.TriggerPolicy;
 
-/**
- * Loads {@link HyboxConfig} via Hytale's built-in {@link Config} system.
- *
- * <p>Stored at {@code <pluginDataDir>/hybox.json}.
- */
 final class HytaleHyboxConfig {
     private static final String FILE_NAME = "hybox";
 
@@ -182,7 +177,10 @@ final class HytaleHyboxConfig {
         }
 
         String formatStored(Object stored) {
-            if (stored instanceof Duration duration) return time(duration.toMillis(), "second");
+            if (stored instanceof Duration duration) {
+                return duration.getNano() % 1_000_000 == 0 && duration.getSeconds() < Long.MAX_VALUE / 1000
+                    ? time(duration.toMillis(), "second") : duration.toString();
+            }
             long value = (long) stored;
             return switch (this) {
                 case MILLISECONDS -> time(value, "ms");
@@ -787,12 +785,12 @@ final class HytaleHyboxConfig {
                 "Discord.Cooldown",
                 logger
             );
-            Duration requestTimeout = nonNegativeDuration(
-                discordCfg.requestTimeout,
-                DEFAULT_DISCORD_REQUEST_TIMEOUT,
-                "Discord.RequestTimeout",
-                logger
-            );
+            Duration requestTimeout = discordCfg.requestTimeout;
+            if (requestTimeout == null || requestTimeout.isNegative() || requestTimeout.isZero()) {
+                logger.log(System.Logger.Level.WARNING,
+                    "Config Discord.RequestTimeout must be > 0. Using default " + DEFAULT_DISCORD_REQUEST_TIMEOUT + ".");
+                requestTimeout = DEFAULT_DISCORD_REQUEST_TIMEOUT;
+            }
             String username = nonBlankString(discordCfg.username, DEFAULT_DISCORD_USERNAME, "Discord.Username", logger);
             String serverName = discordCfg.serverName == null ? DEFAULT_DISCORD_SERVER_NAME : discordCfg.serverName.strip();
 
@@ -858,10 +856,15 @@ final class HytaleHyboxConfig {
         private void clampToSettingRanges(System.Logger logger) {
             for (SettingField field : SETTINGS_FIELDS) {
                 if (field.kind() != SettingKind.NUMBER) continue;
-                long value = (long) field.getter().apply(this);
-                if (value <= 0 || (value >= field.min() && value <= field.max())) continue;
-                long allowed = Math.clamp(value, field.min(), field.max());
-                String before = field.unit().formatStored(field.stored().apply(this));
+                Object stored = field.stored().apply(this);
+                long value = stored instanceof Duration duration ? duration.getSeconds() : (long) stored;
+                int nanos = stored instanceof Duration duration ? duration.getNano() : 0;
+                if (value < 0 || value == 0 && nanos == 0) continue;
+                long min = field.unit().stored(field.min());
+                long max = field.unit().stored(field.max());
+                if (value >= min && (value < max || value == max && nanos == 0)) continue;
+                long allowed = value < min ? field.min() : field.max();
+                String before = field.unit().formatStored(stored);
                 field.setter().accept(this, allowed);
                 logger.log(System.Logger.Level.WARNING, String.format(
                     "Config %s (%s) is %s, outside the allowed range %s to %s. Using %s. hybox.json was not changed.",

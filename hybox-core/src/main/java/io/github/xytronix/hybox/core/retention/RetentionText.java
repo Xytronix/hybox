@@ -4,6 +4,7 @@ import static io.github.xytronix.hybox.core.text.Units.bytes;
 import static io.github.xytronix.hybox.core.text.Units.count;
 import static io.github.xytronix.hybox.core.text.Units.duration;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -43,10 +44,11 @@ public final class RetentionText {
     }
 
     public static String limits(RetentionPolicy policy) {
+        if (Duration.ZERO.equals(policy.maxAge())) return "Keeps only the newest bundle after each capture";
         List<String> parts = new ArrayList<>(3);
         parts.add(policy.maxCount() > 0 ? "up to " + count(policy.maxCount(), "bundle") : "any number of bundles");
         parts.add(policy.maxTotalBytes() > 0 ? "up to " + bytes(policy.maxTotalBytes()) : "no size limit");
-        parts.add(policy.maxAge() == null || policy.maxAge().isZero() ? "no age limit"
+        parts.add(policy.maxAge() == null ? "no age limit"
             : "for " + duration(policy.maxAge()));
         return "Keeps " + String.join(", ", parts);
     }
@@ -58,7 +60,9 @@ public final class RetentionText {
             : count(usage.bundles(), "bundle"));
         parts.add(policy.maxTotalBytes() > 0 ? bytes(usage.bytes()) + " of " + bytes(policy.maxTotalBytes())
             : bytes(usage.bytes()));
-        if (policy.maxAge() != null && !policy.maxAge().isZero()) {
+        if (Duration.ZERO.equals(policy.maxAge())) {
+            parts.add("only the newest bundle kept after each capture");
+        } else if (policy.maxAge() != null) {
             parts.add("kept for " + duration(policy.maxAge()));
         }
         if (usage.freeBytes() >= 0) {

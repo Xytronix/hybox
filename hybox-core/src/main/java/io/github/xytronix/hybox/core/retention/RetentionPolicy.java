@@ -2,9 +2,6 @@ package io.github.xytronix.hybox.core.retention;
 
 import java.time.Duration;
 
-/**
- * Defines retention limits for stored incident bundles.
- */
 public record RetentionPolicy(
     int maxCount,
     long maxTotalBytes,

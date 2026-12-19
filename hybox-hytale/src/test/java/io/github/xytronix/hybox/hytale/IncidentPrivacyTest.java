@@ -45,7 +45,7 @@ class IncidentPrivacyTest {
         Path bundle = bundle(dir.resolve("incident-new.zip"),
             "{\"meta\":{\"id\":\"new\",\"trigger\":\"HEARTBEAT_STALL\",\"world\":\"default\",\"headline\":"
                 + "\"World default stopped responding for 2 min and was still frozen when the bundle was saved\","
-                + "\"cleaned\":2},\"context\":{\"stallMs\":\"120000\",\"frozen\":\"true\"}}",
+                + "\"cleaned\":3},\"context\":{\"stallMs\":\"120000\",\"frozen\":\"true\"}}",
             "{\"sys\":{\"javaHome\":\"~/Library/Java\",\"startCommand\":\"java -jar .../s.jar --bind [REDACTED] "
                 + "player-3\"},\"diag\":[]}");
 

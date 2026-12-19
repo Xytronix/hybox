@@ -457,8 +457,7 @@ final class HyboxCommand extends AbstractAsyncCommand {
                 String result = runtime.reload();
                 Tone tone = result.startsWith("Reload failed") ? Tone.ERROR
                     : result.contains("Restart required") ? Tone.WARN : Tone.OK;
-                send(context, tone, result.startsWith("Reload failed:") && result.contains("keeping previous config")
-                    ? "Reload failed. hybox.json could not be read, so the old settings stay. The server log has the error." : result);
+                send(context, tone, result);
             });
         }
     }

@@ -8,9 +8,6 @@ import io.github.xytronix.hybox.core.capture.CapturePolicy;
 import io.github.xytronix.hybox.core.notify.discord.DiscordWebhookConfig;
 import io.github.xytronix.hybox.core.trigger.TriggerPolicy;
 
-/**
- * Parsed configuration for Hybox.
- */
 public record HyboxConfig(
     Duration jfrMaxAge,
     long jfrMaxSizeBytes,

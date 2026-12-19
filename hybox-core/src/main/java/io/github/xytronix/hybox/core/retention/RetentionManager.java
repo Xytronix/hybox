@@ -92,7 +92,7 @@ public final class RetentionManager {
                     }
                 }
             }
-            if (currentCount == 1 && newest.createdAt().isBefore(cutoff)) {
+            if (currentCount == 1 && !policy.maxAge().isZero() && newest.createdAt().isBefore(cutoff)) {
                 logger.log(System.Logger.Level.WARNING,
                     "Retention maxAge exceeded but newest incident must be kept.");
             }
@@ -169,7 +169,7 @@ public final class RetentionManager {
             }
         }
         int expired = 0;
-        if (policy.maxAge() != null && !policy.maxAge().isZero()) {
+        if (policy.maxAge() != null) {
             Instant cutoff = clock.instant().minus(policy.maxAge());
             for (int i = 0; i < incidents.size() - 1; i++) {
                 if (incidents.get(i).createdAt().isBefore(cutoff)) {

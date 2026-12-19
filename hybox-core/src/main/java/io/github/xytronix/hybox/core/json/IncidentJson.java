@@ -19,7 +19,7 @@ import io.github.xytronix.hybox.core.incident.IncidentReport;
  */
 public final class IncidentJson {
     public static final String CLEANED = "cleaned";
-    public static final int CLEANED_SCHEMA = 2;
+    public static final int CLEANED_SCHEMA = 3;
 
     private IncidentJson() {
     }

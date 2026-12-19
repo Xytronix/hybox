@@ -13,7 +13,7 @@ Hybox records from startup and saves bundles on [triggers](/mod/hybox/triggers).
 | Command | Node | Action |
 | --- | --- | --- |
 | `/hybox`, `/hybox ui` | `.ui` | Open the dashboard, or use bare `/hybox` in console to list commands. |
-| `/hybox dump` | `.dump` | Save a bundle immediately. |
+| `/hybox dump` | `.dump` | Unless MANUAL is exempt, a dump within Trigger.Cooldown of the last accepted trigger replies `Capture skipped. Another capture ran too recently. See the cooldown in /hybox settings.` |
 | `/hybox incident [id]` | `.incident` | Open an incident in game or print its summary and bundle path in console. Pass `latest`, the default, a full ID, the file name or the last part, like `000001`. |
 | `/hybox profile [lag\|memory] [--minutes=5] [--keep-buffer=true]` | `.profile` | Start a [profile](#profiling). |
 | `/hybox profile stop` | `.profile` and `.profile.stop` | End the profile and save it. |
@@ -22,7 +22,7 @@ Hybox records from startup and saves bundles on [triggers](/mod/hybox/triggers).
 | `/hybox list [--count=5] [--details]` | `.list` | Open Incidents or list 1 to 50 incidents in console, with paths for `--details`. |
 | `/hybox triggers [--details]` | `.triggers` | Open Triggers or list detector states in console, with thresholds for `--details`. |
 | `/hybox histogram` | `.histogram` | Open Heap or list the 10 largest heap classes in console. |
-| `/hybox trend [--days=7]` | `.trend` | Chart 1 to 30 days in game or write `trend-report.html` from console. |
+| `/hybox trend [--days=7]` | `.trend` | Chart 1 to 30 days in game, or write `trend-report.html` from console or with **Save trend as HTML**. |
 | `/hybox settings` | `.settings` | Edit settings in game only. |
 | `/hybox reload` | `.reload` | Reload `hybox.json`. |
 
@@ -32,7 +32,7 @@ Hybox records from startup and saves bundles on [triggers](/mod/hybox/triggers).
 
 **Incidents** groups repeats by trigger and world, such as "Freeze, 4 times". Select "Show manual captures" to include manual bundles and profiles. Don't share bundles marked ["Not cleaned"](/mod/hybox/privacy#uncleaned-bundles).
 
-**Storage** shows "Near limit" at 90% of `Retention.MaxTotalBytes` and "Low disk space" below 2 GiB or 5% free.
+**Storage** shows "Near limit" at 90% of `Retention.MaxTotalBytes`, "Low disk space" below 2 GiB or 5% free and "Under pressure" when a staging or repository limit blocks captures. Check the log for `Failed to list incident directory <path>` if the bundle count looks wrong.
 
 ## Incidents
 
@@ -52,16 +52,14 @@ Alerts pause for 5 minutes unless severity rises. The next alert adds how many i
 
 ## Profiling
 
-Record extra detail for 1 to 30 minutes. Hybox saves one bundle, then resumes normal recording.
+Record extra detail for 1 to 30 minutes. Hybox saves the profile at the end. With `--keep-buffer=false` it also saves the earlier recording before starting.
 
 | Mode | Records | Opens on |
 | --- | --- | --- |
 | `lag`, the default | JFR `profile` preset, CPU samples every 10 ms and lock waits from 10 ms | Diagnosis |
 | `memory` | All `lag` data, up to 1000 allocation samples per second instead of 300 and what keeps long-lived objects alive | Memory & GC |
-
-Recordings grow about three times as fast, with no measurable running cost.
-
-**A memory profile pauses the server for up to 1 second when it ends.** Each bundle saved during it, including incidents and crash backups, causes the same pause.
+Check available recording space before starting a long profile. Memory mode samples up to 1,000 allocations a second instead of 300.
+**Memory profiles request GC root paths. The search has a one-second cutoff and can pause the server during a dump.**
 
 `--keep-buffer=true` includes pre-profile history by default. With `false`, Hybox saves that history separately and starts a fresh recording.
 
@@ -95,11 +93,11 @@ Optional [PlaceholderAPI](https://github.com/PlaceholderAPI/PlaceholderAPI/tree/
 | `%hybox_mspt_<world>%` | One world's tick time in ms |
 | `%hybox_status%` | `OK`, `Degraded` below 90% of target TPS, `Critical` below 50% |
 | `%hybox_heap%` | Heap used as a percentage of maximum |
-| `%hybox_last_incident%` | Age of newest saved incident, like `12 min ago`, or `none` |
-| `%hybox_incidents_today%` | Incidents saved since midnight in the server's time zone |
+| `%hybox_last_incident%` | Age of newest bundle on disk at the last refresh, including manual and profile bundles, like `12 min ago`, or `none` |
+| `%hybox_incidents_today%` | Bundles from today on disk at the last refresh, including manual and profile bundles. The file list refreshes at startup and after each save. |
 
-Values update every `Jfr.SampleInterval` and show `Waiting` before the first sample. Unknown placeholders and worlds stay unchanged. Test with `/papi parse me %hybox_status%`.
+TPS, tick time, status and heap update every `Jfr.SampleInterval` and show `Waiting` before the first sample. Unknown placeholders and worlds stay unchanged. Test with `/papi parse me %hybox_status%`.
 
 ## Sharing a bundle
 
-Review the bundle as described in [Privacy](/mod/hybox/privacy), then send the zip, not a screenshot. Paste [Copy summary](/mod/hybox/reading-a-report#sharing-a-report) with it.
+Check the bundle using [Privacy](/mod/hybox/privacy), then share only that checked zip. Do not send the whole Hybox folder. Review the [Copy summary](/mod/hybox/reading-a-report#sharing-a-report) before pasting it.

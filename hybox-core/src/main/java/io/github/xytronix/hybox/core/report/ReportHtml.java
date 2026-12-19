@@ -549,7 +549,6 @@ public final class ReportHtml {
         json.endObject();
     }
 
-    /** Connection lifecycle lines from the Hytale log become "conn" timeline events. */
     static String connectionEventType(LogLine line) {
         if (!"Hytale".equals(line.source())) {
             return null;

@@ -9,9 +9,6 @@ import java.util.Objects;
 import io.github.xytronix.hybox.core.incident.Severity;
 import io.github.xytronix.hybox.core.text.Units;
 
-/**
- * Applies cooldown and debounce policies to trigger events.
- */
 public final class TriggerEngine {
     public static final String PROFILE_LEAD_UP = "profile lead-up";
     private final Clock clock;

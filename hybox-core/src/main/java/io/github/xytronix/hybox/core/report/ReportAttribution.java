@@ -10,7 +10,6 @@ import java.util.Set;
 
 import io.github.xytronix.hybox.core.health.JfrTimeline;
 
-/** Resolves package fallbacks to the plugin that recorded class-loader ownership or a main class identifies. */
 final class ReportAttribution {
     static final String HYINIT = "Hyinit";
     private static final String HYINIT_PACKAGE = "cc.irori.hyinit";

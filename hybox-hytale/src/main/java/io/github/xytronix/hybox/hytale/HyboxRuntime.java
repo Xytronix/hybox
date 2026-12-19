@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -127,7 +126,6 @@ final class HyboxRuntime implements AutoCloseable {
 
     private volatile Engine engine;
     private volatile HyboxConfig startupConfig;
-    private volatile TextRedactor textRedactor;
     private volatile BundleMasker bundleMasker;
     private final PlayerNameMasker nameMasker = new PlayerNameMasker();
     private final ServerLogMasker logMasker = new ServerLogMasker(nameMasker);
@@ -263,7 +261,7 @@ final class HyboxRuntime implements AutoCloseable {
     }
 
     private Engine buildEngine(HyboxConfig config) {
-        this.textRedactor = new TextRedactor(config.capturePolicy().redactPatterns(), HytalePlugins::knownVersions);
+        TextRedactor textRedactor = new TextRedactor(config.capturePolicy().redactPatterns());
         DetectorPolicy detectors = config.triggerPolicy().detectors();
         ModulePolicy modules = detectors.modules();
 
@@ -341,9 +339,6 @@ final class HyboxRuntime implements AutoCloseable {
         };
         BundleBuilder bundleBuilder = new BundleBuilder(clock, logger, textRedactor, nameMasker::maskText)
             .withHistory(dataDir.resolve("metrics"), config.metricsEnabled());
-        bundleMasker = bundleBuilder.masker();
-        IncidentPrivacy.install(bundleMasker, nameMasker);
-
         CapturePipeline capturePipeline = new CapturePipeline(
             clock,
             triggerEngine,
@@ -363,11 +358,6 @@ final class HyboxRuntime implements AutoCloseable {
                 public List<DiagnosticSection> recoveredSections() {
                     return diagnostics(config, true);
                 }
-
-                @Override
-                public Collection<String> knownVersions() {
-                    return HytalePlugins.knownVersions();
-                }
             },
             postIncidentWaiter,
             incidentDir,
@@ -376,7 +366,7 @@ final class HyboxRuntime implements AutoCloseable {
             logger
         );
 
-        return new Engine(
+        Engine next = new Engine(
             config,
             stallDetector,
             tickDegradedDetector,
@@ -402,6 +392,9 @@ final class HyboxRuntime implements AutoCloseable {
                     detectors.playerDropWindow(), detectors.playerDropMinPlayers())
                 : null
         );
+        bundleMasker = bundleBuilder.masker();
+        IncidentPrivacy.install(bundleMasker, nameMasker);
+        return next;
     }
 
     private List<DiagnosticSection> diagnostics(HyboxConfig config, boolean recovered) {
@@ -1029,9 +1022,13 @@ final class HyboxRuntime implements AutoCloseable {
         Engine next;
         try {
             fresh = HytaleHyboxConfig.loadOrCreate(dataDir, logger);
+        } catch (RuntimeException failure) {
+            return reloadFailure("hybox.json could not be read", failure);
+        }
+        try {
             next = buildEngine(fresh);
-        } catch (Exception e) {
-            return "Reload failed: " + e + ", keeping previous config.";
+        } catch (RuntimeException failure) {
+            return reloadFailure("Hybox could not initialize the new settings", failure);
         }
         this.engine = next;
         healthScheduler.syncNetSampler();
@@ -1045,6 +1042,14 @@ final class HyboxRuntime implements AutoCloseable {
             startMetricsExporter();
         }
         return reloadSummary(previous, fresh);
+    }
+
+    private String reloadFailure(String message, RuntimeException failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+        String reply = "Reload failed: " + message + ". The old settings stay.";
+        logger.log(System.Logger.Level.WARNING, reply + " Cause: " + cause.getClass().getSimpleName() + ".");
+        return reply;
     }
 
     static String reloadSummary(HyboxConfig previous, HyboxConfig fresh) {
@@ -1411,7 +1416,7 @@ final class HyboxRuntime implements AutoCloseable {
         if (closed) return;
         if (pending.isEmpty()) {
             if (cleaned.get() > 0) {
-                logger.log(System.Logger.Level.INFO, "Removed names, paths and addresses from "
+                logger.log(System.Logger.Level.INFO, "Applied privacy filters to "
                     + Units.count(cleaned.get(), "bundle") + " saved by an older Hybox.");
             }
             return;
@@ -1429,7 +1434,7 @@ final class HyboxRuntime implements AutoCloseable {
         try {
             if (!Files.isRegularFile(bundle) || BundleCleaner.cleaned(bundle)) return false;
             IncidentPrivacy.learn(bundle, nameMasker);
-            new BundleCleaner(masker, logger).clean(bundle);
+            new BundleCleaner(masker, logger, logMasker::maskLegacy).clean(bundle);
             return true;
         } catch (IOException | RuntimeException failure) {
             String reason = IncidentPrivacy.failure(failure);

@@ -25,6 +25,14 @@ class ServerLogMaskerTest {
     }
 
     @Test
+    void chatThatQuotesACommandStaysHidden() {
+        ServerLogMasker masker = maskerKnowing("Alice");
+
+        assertEquals(INFO + "[Hytale] [chat line hidden, player-1]",
+            masker.mask(INFO + "[Hytale] Alice: I sent command: /hybox meet at noon"));
+    }
+
+    @Test
     void defaultChatFormatFromBeforeStartIsHiddenWithoutToken() {
         ServerLogMasker masker = maskerKnowing();
 

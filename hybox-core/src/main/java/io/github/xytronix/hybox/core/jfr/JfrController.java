@@ -22,9 +22,6 @@ import jdk.jfr.RecordingState;
 
 import io.github.xytronix.hybox.core.health.JfrTimeline;
 
-/**
- * Controls a single rolling JFR recording and exposes a minimal API for dumping it.
- */
 public final class JfrController implements AutoCloseable {
     private static final String DEFAULT_CONFIGURATION = "default";
     private static final String PROFILE_CONFIGURATION = "profile";

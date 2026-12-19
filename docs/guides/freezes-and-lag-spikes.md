@@ -12,8 +12,8 @@ Run `/hybox incident` and read **Diagnosis**. If the cause is unclear or the cap
 | --- | --- |
 | [GC pause](/mod/hybox/reading-a-report#gc-pause) covering the stall | Check [heap size and the top allocator](/mod/hybox/memory-and-gc), not the interrupted code. |
 | [Deadlock](/mod/hybox/reading-a-report#deadlock) | Restart the server. Send the bundle to the authors of the mods holding the locks. |
-| World thread busy in one method | Find it in **Top methods as a table**. Send the bundle to the mod's author, or to Hytale for engine code. |
-| World thread waiting for a lock | Find the holder in **Thread states**. Send the bundle to the author of the mod holding or waiting for it. |
+| World thread busy in one method | Diagnosis names the method and, when known, its mod or Hytale. Use Top methods as a table under Flame graph in report.html or Hot methods in game. |
+| World thread waiting for a lock | If available, Diagnosis names the lock holder and its sampled method. Otherwise check the lock and waiting frame in Lock waits under CPU & load in report.html. |
 | Process got no CPU or machine overloaded | See [Host problems](#host-problems). |
 
 ## Host problems
@@ -28,12 +28,12 @@ Check [tick times](/mod/hybox/tps-and-tick-time), [GC pauses](/mod/hybox/memory-
 
 At 30 TPS, 30% of the [tick budget](/mod/hybox/reading-a-report#tick-budget) is 10 ms.
 
-- **Engine systems:** Compare the busiest system with mob and entity counts in **Worlds**.
-- **Mods:** Check the mod's [own share](/mod/hybox/reading-a-report#own-share). Adjust its settings or test without it. Report costs above 30% at default settings to its author.
+- **Engine systems:** Compare the busiest system with entity counts in the world table at the top of **Key metrics** in report.html, or **Worlds** in game.
+- **Mods:** Check the mod’s [own share](/mod/hybox/reading-a-report#own-share). If a mod takes 30% of the tick budget or more, send a checked bundle to its author.
 
 ### Chunk generation or loading spike
 
-Check **Key metrics** for a jump in generated or loaded chunks. Lower `MaxViewRadius` in the server's `config.json` from its default of 32. Spread out teleports and trips to new areas.
+Check the **Chunk churn** chart in **Key metrics** of `report.html` for a jump in generated or loaded chunks. Pre-generate the area players explore or lower `MaxViewRadius` in the server’s `config.json` from its default of 32 so fewer chunks load at once.
 
 ## GC pressure
 

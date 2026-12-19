@@ -42,13 +42,13 @@ class BundleCleanerTest {
             text -> text.replaceAll("(?<![A-Za-z])Bob(?![A-Za-z])", "player-1"), new PathMasker("/home/hytale", "/srv"));
 
         assertFalse(BundleCleaner.cleaned(bundle));
-        new BundleCleaner(masker, System.getLogger("cleaner-test")).clean(bundle);
+        new BundleCleaner(masker, System.getLogger("cleaner-test"), masker::text).clean(bundle);
 
         assertTrue(BundleCleaner.cleaned(bundle));
         Map<String, String> cleaned = read(bundle);
         String json = cleaned.get("incident.json");
         assertTrue(json.contains("\"headline\":\"World player-1_home failed: ~/x.bin\""), json);
-        assertTrue(json.contains("\"cleaned\":2"), json);
+        assertTrue(json.contains("\"cleaned\":3"), json);
         assertTrue(json.contains("\"remote\":\"[REDACTED]\""), json);
         String html = cleaned.get("report.html");
         assertTrue(html.contains("Start command ~/server --bind [REDACTED] --session-token [REDACTED]"), html);
@@ -70,7 +70,8 @@ class BundleCleanerTest {
         byte[] before = Files.readAllBytes(bundle);
         BundleMasker masker = new BundleMasker(null, null, new PathMasker("/home/hytale", "/srv"));
 
-        assertThrows(IOException.class, () -> new BundleCleaner(masker, System.getLogger("cleaner-test")).clean(bundle));
+        assertThrows(IOException.class, () -> new BundleCleaner(masker, System.getLogger("cleaner-test"), masker::text)
+            .clean(bundle));
 
         assertArrayEquals(before, Files.readAllBytes(bundle));
         assertFalse(BundleCleaner.cleaned(bundle));

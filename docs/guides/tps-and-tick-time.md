@@ -26,23 +26,23 @@ At full TPS, check tick time to see how much budget is left. `/world perf` shows
 
 ## Average, median, p95 and worst
 
-The headline and chart show averages per interval. **Worlds** adds the median, [p95](/mod/hybox/reading-a-report#p95) and [worst tick](/mod/hybox/reading-a-report#worst-tick) per world for the 5 minutes before capture. The average shows steady lag, p95 recurring hitches and the worst tick a single freeze.
+The headline and chart show averages per interval. Open the world table at the top of **Key metrics** in `report.html`. When available, "Tick time med", "p95" and "max" cover five minutes before capture. In game, **Worlds** shows the average, p95 and worst for selected worlds.
 
 | Median | p95 | Worst | What it means |
 | --- | --- | --- | --- |
 | 9 ms | 14 ms | 2,400 ms | One freeze in an otherwise healthy world |
 | 41 ms | 58 ms | 95 ms | Steady lag at about 24 TPS |
 
-One 2.4 s freeze barely affects a 9,000-tick average. The [tick chart](/mod/hybox/reading-a-report#tick-time-and-tps) highlights each interval's worst tick.
+At 30 TPS, 5 minutes hold 9,000 ticks, so one 2.4 s freeze raises the 5-minute average by less than 1 ms. The [tick chart](/mod/hybox/reading-a-report#tick-time-and-tps) highlights each interval's worst tick.
 
 ## Why one world can lag alone
 
 A busy farm can slow its world without affecting others. Check that world in **Worlds**, then **Engine systems**.
 
-A large [Not tied to one world](/mod/hybox/reading-a-report#not-tied-to-one-world) share can mean chunk generation or plugin work took CPU the world needed.
+In game, check CPU share by world under **CPU & load**. In `report.html`, if Not tied to one world appears under World scope, select it to compare CPU by subsystem and mod for those threads.
 
 ## Quick checks
 
 - TPS below target and average over budget: investigate [steady lag](/mod/hybox/freezes-and-lag-spikes#slow-ticks-and-low-tps).
 - Full TPS but players report freezes: check the worst tick.
-- All worlds slow together: check [GC pauses](/mod/hybox/memory-and-gc#gc-pauses), then machine CPU, [swap](/mod/hybox/reading-a-report#swap) and [load](/mod/hybox/reading-a-report#load-average) in **System & hardware**.
+- All worlds slow together: Check [GC pauses](/mod/hybox/memory-and-gc#gc-pauses), then machine CPU in the CPU tile and Key metrics chart in report.html or in CPU & load in game. Check [swap](/mod/hybox/reading-a-report#swap) in System & hardware. [Load average](/mod/hybox/reading-a-report#load-average) is in that section’s Advanced details in report.html only.

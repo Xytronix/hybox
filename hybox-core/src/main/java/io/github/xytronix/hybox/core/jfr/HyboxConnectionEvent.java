@@ -16,11 +16,9 @@ public final class HyboxConnectionEvent extends Event {
     @Label("Player")
     public String player;
 
-    /** connect | join | leave | setup disconnect */
     @Label("Phase")
     public String phase;
 
-    /** World name on join, disconnect reason on leave/setup disconnect. */
     @Label("Detail")
     public String detail;
 }

@@ -17,30 +17,26 @@ Check the [post-GC floor](/mod/hybox/reading-a-report#post-gc-floor), not just t
 
 A 50 ms [GC pause](/mod/hybox/reading-a-report#gc-pause) costs every world more than one tick at 30 TPS.
 
-- **Few long pauses, high floor:** the heap is too full.
-- **Many short pauses, low floor:** check for [allocation churn](/mod/hybox/reading-a-report#allocation-churn).
+- With long pauses and a high floor, check GC causes and available heap. Check for a leak if the floor keeps rising.
+- With many short pauses and a low floor, check the allocation rate and top allocator in **Memory & GC**.
 
 ## When more RAM helps
 
-Raise `-Xmx` only if all three apply:
+If the heap repeatedly approaches its limit, check free RAM and the post-GC floor. Investigate a rising floor for a [leak](#leaks). If the live set stays high and the machine has room, consider raising `-Xmx`.
 
-- The floor stays high and flat for days.
-- Load grew, for example with more players or chunks.
-- The machine has enough free RAM to keep `-Xmx` well below it.
-
-In containers, aim for about 75% of the memory limit. Near the limit, the container can kill the server.
+Hybox suggests about 75% of the container limit. Leave room for native memory and other processes. Near the limit, the container can kill the server.
 
 ## When more RAM does not help
 
 | Symptom | Risk of raising `-Xmx` |
 | --- | --- |
 | Floor keeps rising | A bigger heap only delays a [leak](/mod/hybox/reading-a-report#leak) crash. |
-| High [allocation rate](/mod/hybox/reading-a-report#allocation-rate), low floor | Frequent pauses continue. |
+| High [allocation rate](/mod/hybox/reading-a-report#allocation-rate), low floor | More heap may make young collections less frequent. It does not reduce allocation churn. Check the top allocator first. |
 | [Swap](/mod/hybox/reading-a-report#swap) traffic and [RSS](/mod/hybox/reading-a-report#rss) at 80% of RAM or more | More swapping can stall the entire server on disk reads. |
 
 ## Leaks
 
-1. Run `/hybox trend --days=7` and look for daily rises in the heap chart's low points.
+1. Run `/hybox trend --days=7`. Check the low edge of the Heap band in game. In `trend-report.html`, check Heap in the Memory chart.
 2. Run [`/hybox profile memory --minutes=30`](/mod/hybox/using-hybox#profiling) while usage climbs.
-3. Open **Long-lived allocations** and follow the path to the GC root to find the field and mod keeping each object alive.
+3. In `report.html`, open **Memory & GC**, then **Long-lived allocations**. Expand **Path to GC root** where available. Check the field and mod if shown.
 4. [Share the bundle](/mod/hybox/using-hybox#sharing-a-bundle) with the mod author.

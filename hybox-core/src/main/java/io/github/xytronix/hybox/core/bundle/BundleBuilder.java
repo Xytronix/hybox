@@ -28,9 +28,6 @@ import io.github.xytronix.hybox.core.json.IncidentJson;
 import io.github.xytronix.hybox.core.report.ReportHistory;
 import io.github.xytronix.hybox.core.report.ReportHtml;
 
-/**
- * Builds deterministic incident bundles.
- */
 public final class BundleBuilder {
     private final Clock clock;
     private final System.Logger logger;

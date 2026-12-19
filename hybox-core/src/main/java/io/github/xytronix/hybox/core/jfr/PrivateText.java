@@ -1,12 +1,8 @@
 package io.github.xytronix.hybox.core.jfr;
 
 import java.util.BitSet;
-import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.UnaryOperator;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 final class PrivateText {
     private static final int ANCHOR = 8;
@@ -19,21 +15,10 @@ final class PrivateText {
         }
     }
 
-    private record PublicText(String literal, Pattern pattern) {
-    }
-
     private final List<UnaryOperator<String>> maskers;
-    private final List<PublicText> publicTexts;
 
-    PrivateText(List<UnaryOperator<String>> maskers, Collection<String> publicTexts) {
+    PrivateText(List<UnaryOperator<String>> maskers) {
         this.maskers = List.copyOf(maskers);
-        this.publicTexts = publicTexts.stream()
-            .filter(text -> text != null && !text.isBlank())
-            .distinct()
-            .sorted(Comparator.comparingInt(String::length).reversed())
-            .map(text -> new PublicText(text,
-                Pattern.compile("(?<![\\d.])" + Pattern.quote(text) + "(?!\\d|\\.\\d)")))
-            .toList();
     }
 
     BitSet find(String text) {
@@ -49,25 +34,8 @@ final class PrivateText {
         }
         if (hidden != null) {
             widenToWords(text, hidden);
-            for (PublicText known : publicTexts) {
-                if (text.contains(known.literal())) {
-                    Matcher matcher = known.pattern().matcher(text);
-                    while (matcher.find()) {
-                        hidden.clear(matcher.start(), matcher.end());
-                    }
-                }
-            }
         }
         return hidden;
-    }
-
-    String withoutPublicTexts(String text) {
-        for (PublicText known : publicTexts) {
-            if (text.contains(known.literal())) {
-                text = known.pattern().matcher(text).replaceAll("v");
-            }
-        }
-        return text;
     }
 
     private static void mark(String text, String masked, BitSet hidden) {

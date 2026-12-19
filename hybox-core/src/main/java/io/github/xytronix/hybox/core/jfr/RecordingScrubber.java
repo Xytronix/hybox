@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
 import jdk.jfr.ValueDescriptor;
 import jdk.jfr.consumer.RecordedEvent;
@@ -37,8 +36,6 @@ public final class RecordingScrubber {
         "jdk.types.StackTrace", "java.lang.Class", "jdk.types.Method", "jdk.types.StackFrame");
     private static final int MAX_DEPTH = 4;
     private static final BitSet CLEAN = new BitSet();
-    private static final List<String> JVM_VERSIONS = Stream.of("java.version", "java.runtime.version",
-        "java.vm.version").map(System::getProperty).toList();
 
     public record Result(int maskedStrings, Map<String, Long> dropped, String fallback, Exception failure) {
     }
@@ -59,7 +56,7 @@ public final class RecordingScrubber {
 
     RecordingScrubber(Predicate<String> sensitive, List<UnaryOperator<String>> maskers, Patcher patcher) {
         this.sensitive = Objects.requireNonNull(sensitive, "sensitive");
-        this.privateText = new PrivateText(Objects.requireNonNull(maskers, "maskers"), JVM_VERSIONS);
+        this.privateText = new PrivateText(Objects.requireNonNull(maskers, "maskers"));
         this.patcher = Objects.requireNonNull(patcher, "patcher");
     }
 
@@ -121,7 +118,7 @@ public final class RecordingScrubber {
         if (chars != null && !chars.isEmpty()) {
             return chars;
         }
-        return sensitive.test(privateText.withoutPublicTexts(text)) ? new BitSet() : CLEAN;
+        return sensitive.test(text) ? new BitSet() : CLEAN;
     }
 
     private Result fallback(Path source, Path target, String reason, Exception failure) throws IOException {
@@ -155,7 +152,7 @@ public final class RecordingScrubber {
         if (chars != null) {
             return chars != CLEAN;
         }
-        return verdicts.computeIfAbsent(text, value -> sensitive.test(privateText.withoutPublicTexts(value)));
+        return verdicts.computeIfAbsent(text, sensitive::test);
     }
 
     private boolean visit(RecordedObject object, Predicate<String> clean, Map<RecordedThread, Boolean> threads,

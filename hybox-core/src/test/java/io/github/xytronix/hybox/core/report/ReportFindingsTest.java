@@ -280,8 +280,6 @@ class ReportFindingsTest {
 
     @Test
     void everyTermLinksToAHeadingOfReadingAReport() throws Exception {
-        // The wiki page slug is "reading-a-report". The wiki gives headings GitHub style ids: lower case,
-        // punctuation dropped, spaces as hyphens.
         Set<String> ids = new LinkedHashSet<>();
         for (String line : Files.readAllLines(Path.of("..", "docs", "server-owners", "reading-a-report.md"), StandardCharsets.UTF_8)) {
             if (line.startsWith("#")) {
@@ -672,7 +670,6 @@ class ReportFindingsTest {
             Arrays.asList(owner), List.of(thread));
     }
 
-    // Keep synthetic report inputs deterministic without requiring live sampling or a large binary JFR fixture.
     private static JfrTimeline timeline(Map<String, Object> values) throws Exception {
         Constructor<?> constructor = JfrTimeline.class.getDeclaredConstructors()[0];
         constructor.setAccessible(true);

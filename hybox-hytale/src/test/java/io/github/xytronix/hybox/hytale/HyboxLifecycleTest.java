@@ -513,6 +513,106 @@ class HyboxLifecycleTest {
     }
 
     @Test
+    void reloadReportsReadAndSyntaxFailuresWithoutReplacingSettings() throws Exception {
+        HyboxRuntime runtime = runtime(Executors.newSingleThreadScheduledExecutor(), HyboxRuntime.newWorker(),
+            new JfrController(Duration.ofMinutes(1), 1024 * 1024, "hybox-reload"));
+        try {
+            HyboxConfig previous = runtime.config();
+            Path file = dir.resolve("hybox.json");
+            Files.writeString(file, "{\"Discord\":{\"WebhookUrl\":\"privateValue\", ");
+            String failure = "Reload failed: hybox.json could not be read. The old settings stay.";
+            assertEquals(failure, runtime.reload());
+            assertSame(previous, runtime.config());
+            Files.delete(file);
+            Files.createDirectory(file);
+            assertEquals(failure, runtime.reload());
+            assertSame(previous, runtime.config());
+            Files.delete(file);
+            Files.writeString(file, "{\"Version\":1}");
+            assertTrue(runtime.reload().startsWith("Reloaded."));
+            assertTrue(runtime.config().capturePolicy().enabled());
+        } finally {
+            runtime.close();
+        }
+    }
+
+    @Test
+    void startupReplaysLogFiltersOnLegacyBundles() throws Exception {
+        HyboxRuntime runtime = runtime(Executors.newSingleThreadScheduledExecutor(), HyboxRuntime.newWorker(),
+            new JfrController(Duration.ofMinutes(1), 1024 * 1024, "hybox-clean"));
+        try {
+            Path file = dir.resolve("incident-old.zip");
+            String log = "[2026/11/19 10:00:00   INFO] [Hytale] Steve: privateChat\n"
+                + "Steve executed command: give privateArgument\nserver ready";
+            String report = """
+                <script>const D = {"log":[["INFO","Hytale","Steve: privateChat"],
+                ["INFO","CommandManager","Steve executed command: give privateArgument"],
+                ["INFO","Hytale","server ready"]]}</script>
+                """;
+            try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(file))) {
+                for (var entry : Map.of("incident.json", "{\"meta\":{\"cleaned\":2}}", "extras/server-log.txt", log,
+                        "report.html", report).entrySet()) {
+                    out.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                    out.write(entry.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.closeEntry();
+                }
+            }
+            var clean = HyboxRuntime.class.getDeclaredMethod("cleanBundle", Path.class);
+            clean.setAccessible(true);
+            clean.invoke(runtime, file);
+            try (var zip = new java.util.zip.ZipFile(file.toFile())) {
+                for (String path : List.of("extras/server-log.txt", "report.html")) {
+                    String text = new String(zip.getInputStream(zip.getEntry(path)).readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                    assertFalse(text.contains("privateChat") || text.contains("privateArgument"), text);
+                    assertTrue(text.contains("server ready"), text);
+                }
+            }
+            assertEquals(false, clean.invoke(runtime, file));
+        } finally {
+            runtime.close();
+        }
+    }
+
+    @Test
+    void startupFiltersLegacyRowsWithColorsAndKeepsTheBundleAge() throws Exception {
+        HyboxRuntime runtime = runtime(Executors.newSingleThreadScheduledExecutor(), HyboxRuntime.newWorker(),
+            new JfrController(Duration.ofMinutes(1), 1024 * 1024, "hybox-legacy-rows"));
+        try {
+            Path file = dir.resolve("legacy-rows.zip");
+            String log = "Alice: meetAtNoon\n"
+                + "\u001B[31m[2026/11/19 10:00:00   INFO] [Hytale] Command not found! /login secretArg\n"
+                + "[2026/11/19 10:00:01   INFO] [Hytale] Alice: I sent command: /hybox quotedChat\nserver ready";
+            String report = """
+                <script>const D = {"log":[["INFO","Hytale","Alice: meetAtNoon"],["INFO","Hytale","server ready"]]}</script>
+                """;
+            try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(file))) {
+                for (var entry : Map.of("incident.json", "{\"meta\":{\"id\":\"old\"}}", "extras/server-log.txt", log,
+                        "report.html", report).entrySet()) {
+                    out.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                    out.write(entry.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.closeEntry();
+                }
+            }
+            Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(1_000_000_000_000L));
+            var clean = HyboxRuntime.class.getDeclaredMethod("cleanBundle", Path.class);
+            clean.setAccessible(true);
+            assertEquals(true, clean.invoke(runtime, file));
+            try (var zip = new java.util.zip.ZipFile(file.toFile())) {
+                for (String path : List.of("extras/server-log.txt", "report.html")) {
+                    String text = new String(zip.getInputStream(zip.getEntry(path)).readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                    assertFalse(text.contains("meetAtNoon") || text.contains("secretArg") || text.contains("quotedChat"), text);
+                    assertTrue(text.contains("server ready"), text);
+                }
+            }
+            assertEquals(1_000_000_000_000L, Files.getLastModifiedTime(file).toMillis());
+        } finally {
+            runtime.close();
+        }
+    }
+
+    @Test
     void shutdownStopsBlockedCaptureAndResolvesQueuedFuturesBeforeClosingRecorder() throws Exception {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
         ThreadPoolExecutor worker = (ThreadPoolExecutor) HyboxRuntime.newWorker();

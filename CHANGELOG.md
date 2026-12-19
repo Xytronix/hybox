@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.3
+
+### Upgrading
+
+- One JAR supports Hytale 0.8.3 and 0.9.0-pre.2.
+- At startup Hybox reapplies privacy filters to older bundles. Check every file before sharing, including recordings and plugin attachments. Names, chat and secrets can remain visible.
+- If you use custom `Capture.RedactPatterns`, check a new bundle. Hybox applies the patterns to decoded JSON strings rather than the serialized document. Four address checks run even with an empty list. They can also hide version numbers that look like addresses.
+- Check positive durations and sizes below the minimum. Hybox raises them to the minimum and warns without editing `hybox.json`. For example, `Jfr.MaxAge` of `PT30S` becomes five minutes.
+- Update Prometheus dashboards that filter disconnects by reason. The labels are `client_quit`, `client_crash`, `server` and `unknown`. All server kicks count under `server`.
+
+### Fixed
+
+- The default filters mask more secrets in JSON fields, quoted settings and URLs that contain credentials. Hybox also checks TOML attachments.
+- Hybox hides the rest of the recorded start command after `--boot-command`, even when the recording drops quotation marks.
+- Startup cleanup filters recognized chat and command arguments in saved logs and reports without changing the bundle age.
+- With `Retention.MaxAge` set to zero, status explains that only the newest bundle is kept. The expired count excludes that bundle.
+- A zero or negative `Discord.RequestTimeout` triggers a warning and uses ten seconds.
+- Reload errors distinguish an unreadable file from a failure to apply the new settings.
+- Reports and Discord alerts omit world labels for process and network incidents.
+
 ## 1.3.2
 
 ### Changed

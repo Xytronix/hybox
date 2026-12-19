@@ -10,6 +10,40 @@ import org.junit.jupiter.api.Test;
 class TextRedactorTest {
 
     @Test
+    void protectsQuotedSettingsUrlUserInfoAndNumericJson() {
+        TextRedactor redactor = new TextRedactor(TextRedactor.DEFAULT_PATTERNS);
+        for (String input : List.of("password: \"vault secret\"", "token = 'vault secret'",
+            "rcon.password=\"vault secret\"", "secret: 'vault''secret'", "password = \"vault\\\"secret\"",
+            "password = \"vault\nsecret\"", "password = \"\"\"vault\nsecret\"\"\"",
+            "jdbc:mysql://user:vaultsecret@db.example.net:3306/data", "https://vaultsecret@example.org/foo")) {
+            String masked = redactor.redact(input);
+            assertFalse(masked.contains("vault") || masked.contains("secret\"") || masked.contains("secret'"), masked);
+            assertTrue(masked.contains("[REDACTED]"), masked);
+        }
+        assertEquals("{\"API Token\": \"[REDACTED]\",\"n\":42,\"password\":\"[REDACTED]\"}",
+            redactor.redact("{\"API Token\": 12345,\"n\":42,\"password\":-1.5e3}"));
+        assertEquals("{\"pass\\u0077ord\":\"[REDACTED]\"}", redactor.redact("{\"pass\\u0077ord\":7}"));
+    }
+
+    @Test
+    void masksVersionShapedAddressAndPort() {
+        String version = System.getProperty("java.version");
+        assertEquals("peer [REDACTED]", new TextRedactor(List.of(java.util.regex.Pattern.quote(version)))
+            .redact("peer " + version + ":5520"));
+    }
+
+    @Test
+    void routesOnlyCompleteJsonAndKeepsWholeSecretAssignments() {
+        TextRedactor redactor = new TextRedactor(TextRedactor.DEFAULT_PATTERNS);
+        String toml = redactor.redact("[[servers]]\npassword = \"vault secret\"\npeer = \"203.0.113.7\"");
+        assertFalse(toml.contains("vault") || toml.contains("203.0.113.7"), toml);
+        assertFalse(redactor.redact("{peer=203.0.113.7}").contains("203.0.113.7"));
+        assertEquals("[0,{\"password\":\"[REDACTED]\"}]", redactor.redact("[0,{\"password\":12345}]"));
+        assertEquals("[0,{\"password\":\"[REDACTED]\"}]", redactor.redact("[0,{\"password\":\"vault\"}]"));
+        assertEquals("token=[REDACTED]", redactor.redact("token=https://user:pass@host/pathSecret"));
+    }
+
+    @Test
     void defaultPatternsRedactAddressesAndWebhooks() {
         TextRedactor redactor = new TextRedactor(TextRedactor.DEFAULT_PATTERNS);
         String input = "password=hunter2 "
@@ -55,14 +89,11 @@ class TextRedactorTest {
     }
 
     @Test
-    void keepsJvmHytaleAndPluginVersionsThatLookLikeAddresses() {
-        TextRedactor redactor = new TextRedactor(TextRedactor.DEFAULT_PATTERNS,
-            () -> List.of("25.0.4.1+1-LTS", "0.7.7", "1.2.3.4"));
+    void masksAmbiguousFourPartVersionsUnlessThePatternExcludesThem() {
+        TextRedactor redactor = new TextRedactor(TextRedactor.DEFAULT_PATTERNS);
 
-        assertEquals("Java runtime Temurin 25.0.4.1+1-LTS, Refixes 1.2.3.4, bind [REDACTED]",
+        assertEquals("Java runtime Temurin 25.0.4.1+1-LTS, Refixes [REDACTED], bind [REDACTED]",
             redactor.redact("Java runtime Temurin 25.0.4.1+1-LTS, Refixes 1.2.3.4, bind 10.0.4.1:5520"));
-        String running = "Temurin " + System.getProperty("java.runtime.version");
-        assertEquals(running, new TextRedactor(TextRedactor.DEFAULT_PATTERNS).redact(running));
         assertEquals("25.9.9.9+1-LTS and v 1.2.3.4 build and 1.2.3.4.5",
             new TextRedactor(TextRedactor.DEFAULT_PATTERNS).redact("25.9.9.9+1-LTS and v 1.2.3.4 build and 1.2.3.4.5"));
     }
@@ -107,7 +138,7 @@ class TextRedactorTest {
         assertEquals("password=[REDACTED]", redactor.redact("password=[REDACTED]"));
         assertEquals("[REDACTED]", redactor.redact("https://discord.com/api/v10/webhooks/123456789012345678/abc_DEF"));
         String json = "{\"note\":\"token:\",\"x\":\"y\",\"a\":\"password=\\\"x\\\"\"}";
-        assertEquals(json, redactor.redact(json));
+        assertEquals("{\"note\":\"token:\",\"x\":\"y\",\"a\":\"password=[REDACTED]\"}", redactor.redact(json));
         String settings = "at TokenStore.load(TokenStore.java:55) token: 5 password_min_length=8";
         assertEquals(settings, redactor.redact(settings));
         assertEquals("token: [REDACTED])", redactor.redact("token: abc)"));

@@ -1,5 +1,7 @@
 package io.github.xytronix.hybox.hytale;
 
+import com.hypixel.hytale.protocol.packets.connection.DisconnectType;
+import com.hypixel.hytale.server.core.io.PacketHandler;
 import com.hypixel.hytale.server.core.event.events.ShutdownEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerConnectEvent;
 import com.hypixel.hytale.server.core.event.events.player.PlayerDisconnectEvent;
@@ -41,7 +43,7 @@ final class HytaleConnectionTracker {
                 e -> {
                     joinStartNanos.remove(e.getUuid());
                     commitConnectionEvent(e.getUsername(), "setup disconnect",
-                        String.valueOf(e.getDisconnectReason()));
+                        disconnectReason(e.getDisconnectReason()));
                 });
             plugin.getEventRegistry().registerGlobal(PlayerConnectEvent.class,
                 e -> {
@@ -53,7 +55,7 @@ final class HytaleConnectionTracker {
                 });
             plugin.getEventRegistry().registerGlobal(PlayerDisconnectEvent.class,
                 e -> {
-                    String reason = disconnectReason(e);
+                    String reason = disconnectReason(e.getDisconnectReason());
                     healthGauges.incrementDisconnect(reason);
                     commitConnectionEvent(e.getPlayerRef() == null ? null : e.getPlayerRef().getUsername(),
                         "leave", reason);
@@ -95,13 +97,12 @@ final class HytaleConnectionTracker {
         }
     }
 
-    private static String disconnectReason(PlayerDisconnectEvent event) {
-        try {
-            Object reason = event.getDisconnectReason();
-            return reason == null ? null : reason.toString();
-        } catch (Throwable t) {
-            return null;
-        }
+    static String disconnectReason(PacketHandler.DisconnectReason reason) {
+        if (reason == null) return "unknown";
+        DisconnectType client = reason.getClientDisconnectType();
+        if (client == DisconnectType.Disconnect) return "client_quit";
+        if (client == DisconnectType.Crash) return "client_crash";
+        return reason.getServerDisconnectReasonFormatted() == null ? "unknown" : "server";
     }
 
     private void commitConnectionEvent(String player, String phase, String detail) {

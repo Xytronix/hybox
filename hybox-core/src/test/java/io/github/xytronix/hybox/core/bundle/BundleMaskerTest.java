@@ -28,6 +28,63 @@ import io.github.xytronix.hybox.core.json.IncidentJson;
 import io.github.xytronix.hybox.core.json.JsonScanner;
 
 class BundleMaskerTest {
+
+    @Test
+    void customPatternsCannotExposeAddressesOrDamageJsonStructure() {
+        BundleMasker masker = new BundleMasker(new TextRedactor(List.of("world|true|custom")), null, PathMasker.local());
+        assertEquals("at [REDACTED]", masker.text("at 203.0.113.7:5520"));
+        assertEquals("{\"world\":\"[REDACTED]\",\"flag\":true,\"note\":\"[REDACTED]\"}",
+            masker.json("{\"world\":\"203\\u002e0.113.7:5520\",\"flag\":true,\"note\":\"custom\"}"));
+        assertEquals("[REDACTED]", masker.text("2001:db8::1"));
+        assertEquals("{\"worldNames\":{\"[REDACTED]\":\"[REDACTED]\",\"world\":\"default\"}}",
+            masker.json("{\"worldNames\":{\"203.0.113.7\":\"203.0.113.7\",\"world\":\"default\"}}"));
+    }
+
+    @Test
+    void privateValuesStayHiddenAfterSecretAndAddressRulesRun() {
+        BundleMasker defaults = new BundleMasker(new TextRedactor(TextRedactor.DEFAULT_PATTERNS), null, PathMasker.local());
+        assertEquals("java -Ddb.password=[REDACTED]", defaults.value("java -Ddb.password=abc,def"));
+        assertEquals("java -Ddb.password=[REDACTED]", defaults.value("java -Ddb.password=two words"));
+        BundleMasker split = new BundleMasker(new TextRedactor(List.of("^203")), null, PathMasker.local());
+        assertEquals("[REDACTED]", split.value("203.0.113.7:5520"));
+        assertEquals("{\"peer\":\"[REDACTED]\"}", split.json("{\"peer\":\"203.0.113.7:5520\"}"));
+    }
+
+    @Test
+    void customPatternsCannotExposeHeartbeatWorldInReport(@TempDir Path dir) throws Exception {
+        Clock clock = Clock.fixed(Instant.parse("2026-01-11T02:00:00Z"), ZoneOffset.UTC);
+        IncidentReport report = new IncidentReport(new IncidentMetadata(new IncidentId("20260111-020000.000Z-abcdef"),
+            clock.instant(), Severity.DEGRADED, "HEARTBEAT_STALL", "203.0.113.7", "Stalled"), Map.of("stallMs", "3000"));
+        Path bundle = dir.resolve("heartbeat.zip");
+        new BundleBuilder(clock, System.getLogger("bundle-test"), new TextRedactor(List.of()))
+            .build(report, dir.resolve("absent.jfr"), bundle, List.of(), java.util.Set.of(BundleArtifacts.REPORT));
+        try (ZipFile file = new ZipFile(bundle.toFile())) {
+            String html = new String(file.getInputStream(file.getEntry("report.html")).readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(html.contains("World <i>[REDACTED]</i> stopped responding"));
+            assertFalse(html.contains("203.0.113.7"));
+        }
+    }
+
+    @Test
+    void recordingAndReportOmitFlattenedBootCommand(@TempDir Path dir) throws Exception {
+        String command = "server --boot-command say hiddenBootValue";
+        BundleMasker masker = new BundleMasker(null, null, PathMasker.local());
+        Path source = dir.resolve("source.jfr");
+        Path target = dir.resolve("masked.jfr");
+        try (var recording = new jdk.jfr.Recording()) {
+            recording.enable(io.github.xytronix.hybox.core.jfr.HyboxPluginEvent.class).withoutStackTrace();
+            recording.start();
+            var event = new io.github.xytronix.hybox.core.jfr.HyboxPluginEvent();
+            event.message = command;
+            event.commit();
+            recording.stop();
+            recording.dump(source);
+        }
+        assertTrue(Files.readString(source, StandardCharsets.ISO_8859_1).contains("hiddenBootValue"));
+        masker.scrub(source, target);
+        assertFalse(Files.readString(target, StandardCharsets.ISO_8859_1).contains("hiddenBootValue"));
+        assertFalse(masker.report("{\"startCommand\":\"" + command + "\"}").contains("hiddenBootValue"));
+    }
     private static final UnaryOperator<String> PLAYERS_NAMED_LIKE_KEYS = text -> text.replaceAll(
         "(?<![A-Za-z])(?i:name|world|headline|true|null|meta)(?![A-Za-z])", "player-1");
 
@@ -49,7 +106,7 @@ class BundleMaskerTest {
             Map<String, Object> parsed = new JsonScanner(json, 0).object(null);
             Map<?, ?> meta = (Map<?, ?>) parsed.get("meta");
             assertEquals("Server error: player-1 was player-1 in player-1", meta.get("headline"));
-            assertEquals(2.0, meta.get(IncidentJson.CLEANED));
+            assertEquals((double) IncidentJson.CLEANED_SCHEMA, meta.get(IncidentJson.CLEANED));
             assertEquals("player-1", ((Map<?, ?>) parsed.get("context")).get("error"));
 
             String html = new String(file.getInputStream(file.getEntry("report.html")).readAllBytes(),

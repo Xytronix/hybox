@@ -1,5 +1,6 @@
 package io.github.xytronix.hybox.core.capture;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import java.util.stream.Stream;
 import io.github.xytronix.hybox.core.bundle.BundleArtifacts;
 import io.github.xytronix.hybox.core.bundle.BundleAttachment;
 import io.github.xytronix.hybox.core.bundle.BundleBuilder;
+import io.github.xytronix.hybox.core.env.PrivateArguments;
+import io.github.xytronix.hybox.core.env.StructuredText;
 import io.github.xytronix.hybox.core.env.TextRedactor;
 import io.github.xytronix.hybox.core.health.DeadlockCycle;
 import io.github.xytronix.hybox.core.health.HealthCollector;
@@ -41,10 +44,9 @@ import io.github.xytronix.hybox.core.trigger.TriggerEngine;
 import io.github.xytronix.hybox.core.trigger.TriggerEvent;
 import io.github.xytronix.hybox.core.trigger.TriggerResult;
 
-/**
- * Orchestrates trigger evaluation through capture and retention.
- */
 public final class CapturePipeline {
+    private static final TextRedactor ADDRESSES = new TextRedactor(TextRedactor.NETWORK_PATTERNS);
+
     private static final String FAILED_DIR_NAME = "failed";
 
     private final Clock clock;
@@ -160,7 +162,7 @@ public final class CapturePipeline {
         this.tempDir = Objects.requireNonNull(tempDir, "tempDir");
         this.policy = Objects.requireNonNull(policy, "policy");
         this.logger = Objects.requireNonNull(logger, "logger");
-        this.redactor = new TextRedactor(policy.redactPatterns(), diagnosticsProvider::knownVersions);
+        this.redactor = new TextRedactor(policy.redactPatterns());
     }
 
     public boolean isEnabled() {
@@ -539,7 +541,7 @@ public final class CapturePipeline {
     }
 
     private String headline(TriggerResult result) {
-        String headline = redactor.hasPatterns() ? redactor.redact(result.headline()) : result.headline();
+        String headline = redactor.hasPatterns() ? scrub(result.headline()) : result.headline();
         return bundleBuilder.masker().value(headline);
     }
 
@@ -609,7 +611,7 @@ public final class CapturePipeline {
         List<BundleAttachment> result = new ArrayList<>(extras.size());
         for (BundleAttachment extra : extras) {
             if (extra.isText()) {
-                result.add(new BundleAttachment(extra.pathInZip(), redactor.redact(extra.data())));
+                result.add(new BundleAttachment(extra.pathInZip(), scrub(extra.data())));
             } else {
                 result.add(extra);
             }
@@ -622,9 +624,9 @@ public final class CapturePipeline {
         for (DiagnosticSection section : sections) {
             Map<String, String> entries = new LinkedHashMap<>();
             for (Map.Entry<String, String> entry : section.entries().entrySet()) {
-                entries.put(entry.getKey(), redactor.redact(entry.getValue()));
+                entries.put(entry.getKey(), scrub(entry.getValue()));
             }
-            String pre = section.preformatted() == null ? null : redactor.redact(section.preformatted());
+            String pre = section.preformatted() == null ? null : scrub(section.preformatted());
             out.add(new DiagnosticSection(section.title(), entries, pre));
         }
         return out;
@@ -633,8 +635,20 @@ public final class CapturePipeline {
     private Map<String, String> redactContext(Map<String, String> context) {
         Map<String, String> redacted = new LinkedHashMap<>(context.size());
         for (Map.Entry<String, String> entry : context.entrySet()) {
-            redacted.put(entry.getKey(), redactor.redact(entry.getValue()));
+            redacted.put(entry.getKey(), scrub(entry.getValue()));
         }
         return redacted;
+    }
+
+    private String scrub(String text) {
+        String addressed = ADDRESSES.redact(text);
+        return redactor.redact(StructuredText.isDocument(addressed)
+            ? StructuredText.json(addressed, PrivateArguments::mask) : PrivateArguments.mask(addressed));
+    }
+
+    private byte[] scrub(byte[] data) {
+        String text = new String(data, StandardCharsets.UTF_8);
+        String scrubbed = scrub(text);
+        return text.equals(scrubbed) ? data : scrubbed.getBytes(StandardCharsets.UTF_8);
     }
 }

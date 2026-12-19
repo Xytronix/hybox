@@ -1,8 +1,5 @@
 package io.github.xytronix.hybox.core.trigger;
 
-/**
- * Supported trigger types.
- */
 public enum TriggerKind {
     MANUAL,
     HEARTBEAT_STALL,

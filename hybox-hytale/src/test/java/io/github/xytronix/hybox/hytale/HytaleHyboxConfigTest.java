@@ -19,6 +19,66 @@ import io.github.xytronix.hybox.core.config.HyboxConfig;
 class HytaleHyboxConfigTest {
 
     @Test
+    void clampsStoredDurationsAndByteSizesBeforeDisplayConversion(@TempDir Path dir) throws Exception {
+        Files.writeString(HytaleHyboxConfig.path(dir), """
+            {"Version":1,"Jfr":{"MaxAge":"PT30S","MaxSizeBytes":123,"ThreadDumpInterval":"PT0.2S",
+             "SampleInterval":"PT0.5S","SnapshotInterval":"PT23S"},
+             "Retention":{"MaxAge":"PT23H","MaxTotalBytes":1048575},"Trigger":{"GcPressureWindow":"PT0.1S"}}
+            """);
+        HyboxConfig config = HytaleHyboxConfig.loadOrCreate(dir, SETTINGS_LOGGER);
+        assertEquals(Duration.ofMinutes(5), config.jfrMaxAge());
+        assertEquals(16L << 20, config.jfrMaxSizeBytes());
+        assertEquals(Duration.ofSeconds(1), config.threadDumpInterval());
+        assertEquals(Duration.ofSeconds(5), config.jfrSampleInterval());
+        assertEquals(Duration.ofSeconds(23), config.jfrSnapshotInterval());
+        assertEquals(Duration.ofDays(1), config.capturePolicy().retention().maxAge());
+        assertEquals(64L << 20, config.capturePolicy().retention().maxTotalBytes());
+        assertEquals(Duration.ofSeconds(10), config.triggerPolicy().detectors().gcPressureWindow());
+    }
+
+    @Test
+    void fractionalExcessIsClampedWithoutRoundingValidValues(@TempDir Path dir) throws Exception {
+        Files.writeString(HytaleHyboxConfig.path(dir), """
+            {"Version":1,"Jfr":{"MaxAge":"PT24H1S","MaxSizeBytes":8589934593,"ThreadDumpInterval":"PT1.125S"},
+             "Retention":{"MaxAge":"PT37H","MaxTotalBytes":67108865}}
+            """);
+        HyboxConfig config = HytaleHyboxConfig.loadOrCreate(dir, SETTINGS_LOGGER);
+        assertEquals(Duration.ofDays(1), config.jfrMaxAge());
+        assertEquals(8192L << 20, config.jfrMaxSizeBytes());
+        assertEquals(Duration.ofMillis(1125), config.threadDumpInterval());
+        assertEquals(Duration.ofHours(37), config.capturePolicy().retention().maxAge());
+        assertEquals(67108865L, config.capturePolicy().retention().maxTotalBytes());
+    }
+
+    @Test
+    void nonPositiveDiscordTimeoutFallsBackWithoutChangingOtherZeroRules(@TempDir Path dir) throws Exception {
+        for (String duration : List.of("PT0S", "PT-1S")) {
+            Files.writeString(HytaleHyboxConfig.path(dir), """
+                {"Version":1,"Discord":{"RequestTimeout":"%1$s","Cooldown":"PT0S"},
+                 "Jfr":{"MaxAge":"%1$s","MaxSizeBytes":0},"Retention":{"MaxAge":"%1$s","MaxTotalBytes":0}}
+                """.formatted(duration));
+            HyboxConfig config = HytaleHyboxConfig.loadOrCreate(dir, SETTINGS_LOGGER);
+            assertEquals(Duration.ofSeconds(10), config.discordWebhook().requestTimeout());
+            assertEquals(Duration.ZERO, config.discordWebhook().cooldown());
+            assertEquals(0L, config.jfrMaxSizeBytes());
+            assertEquals(0L, config.capturePolicy().retention().maxTotalBytes());
+            boolean zero = duration.equals("PT0S");
+            assertEquals(zero ? Duration.ZERO : Duration.ofMinutes(15), config.jfrMaxAge());
+            assertEquals(zero ? Duration.ZERO : Duration.ofDays(7), config.capturePolicy().retention().maxAge());
+        }
+    }
+
+    @Test
+    void durationsBeyondTheMillisecondRangeAreClampedWithoutOverflow(@TempDir Path dir) throws Exception {
+        Files.writeString(HytaleHyboxConfig.path(dir), """
+            {"Version":1,"Jfr":{"MaxAge":"PT10000000000000000S","SampleInterval":"PT300.000000001S"}}
+            """);
+        HyboxConfig config = HytaleHyboxConfig.loadOrCreate(dir, SETTINGS_LOGGER);
+        assertEquals(Duration.ofDays(1), config.jfrMaxAge());
+        assertEquals(Duration.ofSeconds(300), config.jfrSampleInterval());
+    }
+
+    @Test
     void previousDefaultArtifactListGainsMetrics(@TempDir Path dataDir) throws Exception {
         Files.writeString(HytaleHyboxConfig.path(dataDir), """
             {"Version": 1, "Capture": {"Artifacts":

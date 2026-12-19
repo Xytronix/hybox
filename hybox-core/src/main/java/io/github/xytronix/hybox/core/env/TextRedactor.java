@@ -2,12 +2,9 @@ package io.github.xytronix.hybox.core.env;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -15,7 +12,6 @@ import java.util.regex.PatternSyntaxException;
 public final class TextRedactor {
     private static final System.Logger LOGGER = System.getLogger(TextRedactor.class.getName());
 
-    private static final String ADDRESS_SHAPE = "(?<!\\d)(?:\\d{1,3}\\.){3}\\d{1,3}(?!\\d)";
     public static final String IPV4 = "(?<![\\d.])(?<!(?i:\\bv|version|build|release)[ =:]?)"
         + "(?:\\d{1,3}\\.){3}\\d{1,3}(?!\\.?\\d)(?![+_]|-[A-Za-z])";
     private static final String HEX = "[0-9A-Fa-f]{1,4}";
@@ -45,15 +41,18 @@ public final class TextRedactor {
     public static final List<String> NETWORK_PATTERNS = List.of(IPV4, IPV6, HOST_PORT, LOCAL_DOMAIN);
     private static final String SECRET_KEY = "(?:password|passwd|secret|token|api[-_]?key|credential)";
     private static final String SECRET_END = "(?=[)\\]}]*(?:[\\s\"',;&<>\\[\\\\]|$))";
+    private static final String JSON_SECRET =
+        "(?i)(?<=\"[\\w.-]{0,40}" + SECRET_KEY + "[\\w.-]{0,20}\"\\s{0,4}:\\s{0,4}\")(?:[^\"\\\\]|\\\\.)+";
+    private static final String PLAIN_SECRET =
+        "(?i)(?<=" + SECRET_KEY + "[\\w.-]{0,20}\\s{0,2}[=:]\\s{0,2})(?!\\[REDACTED\\])(?!\\d{1,3}" + SECRET_END + ")"
+            + "[^\\s\"',;&<>\\[\\\\]+?" + SECRET_END;
     public static final List<String> DEFAULT_PATTERNS = List.of(
         IPV4,
         IPV6,
         HOST_PORT,
         LOCAL_DOMAIN,
         "https://(?:ptb\\.|canary\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/[0-9]{17,20}/[A-Za-z0-9._\\-]+",
-        "(?i)(?<=\"[\\w.-]{0,40}" + SECRET_KEY + "[\\w.-]{0,20}\"\\s{0,4}:\\s{0,4}\")(?:[^\"\\\\]|\\\\.)+",
-        "(?i)(?<=" + SECRET_KEY + "[\\w.-]{0,20}\\s{0,2}[=:]\\s{0,2})(?!\\[REDACTED\\])(?!\\d{1,3}" + SECRET_END + ")"
-            + "[^\\s\"',;&<>\\[\\\\]+?" + SECRET_END
+        JSON_SECRET, PLAIN_SECRET
     );
     static final List<String> PREVIOUS_DEFAULT_PATTERNS = List.of(
         "(?<!\\d)(?:\\d{1,3}\\.){3}\\d{1,3}(?!\\d)",
@@ -63,21 +62,20 @@ public final class TextRedactor {
     );
     private static final String REPLACEMENT = "[REDACTED]";
     private static final Pattern REDACTED_PORT = Pattern.compile(Pattern.quote(REPLACEMENT) + ":\\d{1,5}(?!\\d)");
-    private static final Pattern VERSION_PART = Pattern.compile(ADDRESS_SHAPE);
-    private static final Set<String> JVM_VERSIONS = versionParts(List.of("java.version", "java.runtime.version",
-        "java.vm.version", "java.vendor.version").stream().map(System::getProperty).toList());
+    private static final Pattern SECRET_FIELD = Pattern.compile(SECRET_KEY, Pattern.CASE_INSENSITIVE);
+    private static final Pattern QUOTED_SETTING = Pattern.compile("(?i)" + SECRET_KEY
+        + "[\\w.-]{0,20}[\"']?\\h*[=:]\\h*([\"'])");
+    private static final Pattern URL_AUTHORITY = Pattern.compile("(?<=://)[^/\\s?#\"<>]+@[^/\\s?#\"<>]*");
 
     private final List<Pattern> patterns;
-    private final Supplier<? extends Collection<String>> knownVersions;
+    private final boolean jsonSecrets;
+    private final boolean plainSecrets;
 
     public TextRedactor(List<String> regexes) {
-        this(regexes, List::of);
-    }
-
-    public TextRedactor(List<String> regexes, Supplier<? extends Collection<String>> knownVersions) {
         Objects.requireNonNull(regexes, "regexes");
-        this.knownVersions = Objects.requireNonNull(knownVersions, "knownVersions");
         List<String> effective = regexes.equals(PREVIOUS_DEFAULT_PATTERNS) ? DEFAULT_PATTERNS : regexes;
+        jsonSecrets = effective.contains(JSON_SECRET);
+        plainSecrets = effective.contains(PLAIN_SECRET);
         List<Pattern> compiled = new ArrayList<>(effective.size());
         for (String regex : effective) {
             if (regex == null || regex.isBlank()) {
@@ -97,32 +95,46 @@ public final class TextRedactor {
         if (text == null || text.isEmpty() || patterns.isEmpty()) {
             return text;
         }
+        if (StructuredText.isDocument(text)) {
+            return json(text, this::redactText);
+        }
+        return redactText(text);
+    }
+
+    public String json(String json, UnaryOperator<String> values) {
+        return StructuredText.json(json, values, jsonSecrets ? SECRET_FIELD : null);
+    }
+
+    private String redactText(String text) {
         String original = text;
-        Set<String> keep = null;
+        if (plainSecrets) {
+            text = quotedSettings(text);
+        }
         for (Pattern p : patterns) {
-            Matcher matcher = p.matcher(text);
-            if (!matcher.find()) {
-                continue;
-            }
-            if (keep == null) {
-                keep = new HashSet<>(JVM_VERSIONS);
-                keep.addAll(versionParts(knownVersions.get()));
-            }
-            Set<String> kept = keep;
-            text = matcher.replaceAll(match -> kept.contains(match.group())
-                ? Matcher.quoteReplacement(match.group()) : REPLACEMENT);
+            text = p.matcher(text).replaceAll(REPLACEMENT);
+        }
+        if (plainSecrets) {
+            text = URL_AUTHORITY.matcher(text).replaceAll(REPLACEMENT);
         }
         return text.equals(original) ? text : REDACTED_PORT.matcher(text).replaceAll(REPLACEMENT);
     }
 
-    private static Set<String> versionParts(Collection<String> versions) {
-        Set<String> parts = new HashSet<>();
-        for (String version : versions == null ? List.<String>of() : versions) {
-            if (version != null) {
-                VERSION_PART.matcher(version).results().forEach(part -> parts.add(part.group()));
-            }
-        }
-        return parts;
+    private static String quotedSettings(String text) {
+        Matcher match = QUOTED_SETTING.matcher(text);
+        if (!match.find()) return text;
+        StringBuilder out = new StringBuilder(text.length());
+        int copied = 0;
+        do {
+            int start = match.end() - 1;
+            char quote = text.charAt(start);
+            out.append(text, copied, start).append(REPLACEMENT);
+            int end = text.indexOf('\n', start);
+            if (end < 0 || text.startsWith(String.valueOf(quote).repeat(3), start)) return out.toString();
+            int last = text.lastIndexOf(quote, end);
+            if (last <= start || text.charAt(last - 1) == '\\' || text.charAt(end - 1) == '\\') return out.toString();
+            copied = end;
+        } while (match.find(copied));
+        return out.append(text, copied, text.length()).toString();
     }
 
     public byte[] redact(byte[] data) {

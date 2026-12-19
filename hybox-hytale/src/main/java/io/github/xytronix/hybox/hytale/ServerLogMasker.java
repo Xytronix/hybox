@@ -78,6 +78,14 @@ final class ServerLogMasker {
     }
 
     String mask(String text) {
+        return mask(text, false);
+    }
+
+    String maskLegacy(String text) {
+        return mask(text, true);
+    }
+
+    private String mask(String text, boolean legacy) {
         if (text == null || text.isEmpty()) {
             return text;
         }
@@ -98,7 +106,7 @@ final class ServerLogMasker {
             if (carriageReturn) {
                 line = line.substring(0, line.length() - 1);
             }
-            out.append(maskLine(line, chat));
+            out.append(maskLine(line, chat, legacy));
             if (carriageReturn) {
                 out.append('\r');
             }
@@ -106,23 +114,34 @@ final class ServerLogMasker {
         return nameMasker.maskText(out.toString());
     }
 
-    private String maskLine(String line, List<String> chat) {
+    private String maskLine(String line, List<String> chat, boolean legacy) {
         Matcher header = HEADER.matcher(line);
-        boolean hasHeader = header.matches();
-        String prefix = hasHeader ? header.group(1) : "";
-        String message = hasHeader ? header.group(3) : line;
+        if (!header.matches()) {
+            return maskMessage("", line, legacy, chat);
+        }
+        return maskMessage(header.group(1), header.group(3), ROOT_LOGGER.equals(header.group(2)), chat);
+    }
+
+    private String maskMessage(String prefix, String message, boolean chatSource, List<String> chat) {
+        if (chatSource && DEFAULT_CHAT.matcher(message).matches()) {
+            return hiddenChat(prefix, message);
+        }
         Matcher command = COMMAND.matcher(message);
         if (command.matches()) {
             if (command.group(3) == null || HYBOX_COMMAND.equals(rootName(command.group(2)))) {
-                return line;
+                return prefix + message;
             }
             return prefix + command.group(1) + command.group(2) + " " + ARGUMENTS_HIDDEN;
         }
-        if (hasHeader && ROOT_LOGGER.equals(header.group(2)) && isChat(message, chat)) {
-            String token = nameMasker.tokenIn(message);
-            return prefix + (token == null ? "[chat line hidden]" : "[chat line hidden, " + token + "]");
+        if (chatSource && isChat(message, chat)) {
+            return hiddenChat(prefix, message);
         }
-        return line;
+        return prefix + message;
+    }
+
+    private String hiddenChat(String prefix, String message) {
+        String token = nameMasker.tokenIn(message);
+        return prefix + (token == null ? "[chat line hidden]" : "[chat line hidden, " + token + "]");
     }
 
     private boolean isChat(String message, List<String> chat) {

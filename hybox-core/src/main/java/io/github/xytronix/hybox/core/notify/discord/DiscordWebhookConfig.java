@@ -22,8 +22,8 @@ public record DiscordWebhookConfig(
         if (cooldown.isNegative()) {
             throw new IllegalArgumentException("cooldown must be non-negative.");
         }
-        if (requestTimeout.isNegative()) {
-            throw new IllegalArgumentException("requestTimeout must be non-negative.");
+        if (requestTimeout.isNegative() || requestTimeout.isZero()) {
+            throw new IllegalArgumentException("requestTimeout must be positive.");
         }
     }
 

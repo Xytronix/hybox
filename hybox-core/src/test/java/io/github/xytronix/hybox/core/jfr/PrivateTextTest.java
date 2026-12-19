@@ -16,7 +16,7 @@ class PrivateTextTest {
         new PathMasker("/Users/michael", "/srv/hytale"),
         new TextRedactor(TextRedactor.DEFAULT_PATTERNS)::redact,
         PrivateArguments::mask,
-        value -> value.replace("player42", "player-1")), List.of("25.0.4.1", "25.0.4.1+1-LTS"));
+        value -> value.replace("player42", "player-1")));
 
     @Test
     void hidesOnlyThePrivatePartWithTheSameLength() {
@@ -46,11 +46,11 @@ class PrivateTextTest {
     }
 
     @Test
-    void keepsTheRunningJvmVersion() {
+    void keepsVersionSuffixesButMasksAmbiguousAddresses() {
         assertEquals("OpenJDK 64-Bit Server VM (25.0.4.1+1-LTS) at *************",
             masked("OpenJDK 64-Bit Server VM (25.0.4.1+1-LTS) at 10.0.0.1:5520"));
         assertEquals("peer **********", masked("peer 125.0.4.10"));
-        assertEquals("Temurin-v", text.withoutPublicTexts("Temurin-25.0.4.1+1-LTS"));
+        assertEquals("peer *************", masked("peer 25.0.4.1:5520"));
     }
 
     private String masked(String value) {

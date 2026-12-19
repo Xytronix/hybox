@@ -28,10 +28,7 @@ public final class BundleMasker {
     }
 
     public String text(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
-        }
-        return paths.apply(names(PrivateArguments.mask(redact(text))));
+        return StructuredText.isDocument(text) ? json(text) : value(text);
     }
 
     public byte[] text(byte[] data) {
@@ -47,25 +44,25 @@ public final class BundleMasker {
         if (text == null || text.isEmpty()) {
             return text;
         }
-        return paths.apply(names(PrivateArguments.mask(NETWORK_ADDRESSES.redact(redact(text)))));
+        return paths.apply(names(redact(PrivateArguments.mask(NETWORK_ADDRESSES.redact(text)))));
     }
 
     public String json(String json) {
         if (json == null || json.isEmpty()) {
             return json;
         }
-        String redacted = redact(json);
         if (names != null) {
-            StructuredText.jsonValues(redacted, names::apply);
+            StructuredText.jsonValues(json, names::apply);
         }
-        return StructuredText.json(redacted, value -> paths.apply(names(PrivateArguments.mask(value))));
+        String masked = redactor == null ? StructuredText.json(json, this::value) : redactor.json(json, this::value);
+        return StructuredText.jsonKeys(masked, NETWORK_ADDRESSES::redact);
     }
 
     public String html(String html) {
         if (html == null || html.isEmpty()) {
             return html;
         }
-        return StructuredText.html(paths.apply(redact(html)), text -> names(PrivateArguments.mask(text)));
+        return StructuredText.html(html, this::value);
     }
 
     public String report(String part) {

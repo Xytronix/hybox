@@ -2122,7 +2122,6 @@ final class JfrTimelineParser {
         }
     }
 
-    /** Turns JVM array descriptors ("[J", "[Ljava.lang.Object;") into source form ("long[]", "java.lang.Object[]"). */
     static String decodeTypeName(String name) {
         if (name == null || !name.startsWith("[")) {
             return name;

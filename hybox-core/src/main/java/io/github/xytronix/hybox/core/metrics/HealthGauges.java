@@ -132,7 +132,11 @@ public final class HealthGauges {
     }
 
     public void incrementDisconnect(String reason) {
-        disconnects.merge(reason == null ? "unknown" : reason, 1L, Long::sum);
+        String label = switch (reason) {
+            case "client_quit", "client_crash", "server" -> reason;
+            case null, default -> "unknown";
+        };
+        disconnects.merge(label, 1L, Long::sum);
     }
 
     public Map<String, Long> disconnects() {

@@ -35,7 +35,7 @@ public record BundleAttachment(String pathInZip, byte[] data) {
     public static boolean isText(String pathInZip) {
         int dot = pathInZip.lastIndexOf('.');
         return dot >= 0 && java.util.Set.of(".txt", ".json", ".html", ".log", ".properties",
-            ".xml", ".yaml", ".yml", ".cfg", ".csv")
+            ".xml", ".yaml", ".yml", ".toml", ".cfg", ".csv")
             .contains(pathInZip.substring(dot).toLowerCase(java.util.Locale.ROOT));
     }
 }

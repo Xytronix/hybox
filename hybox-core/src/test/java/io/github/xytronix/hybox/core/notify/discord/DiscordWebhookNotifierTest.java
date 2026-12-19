@@ -33,6 +33,18 @@ class DiscordWebhookNotifierTest {
     private static final Instant START = Instant.parse("2026-01-11T00:00:00Z");
 
     @Test
+    void processAndNetworkScopesAreNotWorlds() {
+        MutableClock clock = new MutableClock(START, ZoneOffset.UTC);
+        for (String scope : List.of("jvm", "net")) {
+            FakeTransport transport = new FakeTransport();
+            DiscordWebhookNotifier notifier = notifier(clock, transport, Duration.ZERO, new ArrayList<>(), new RecordingLogger());
+            notifier.onIncident(report(clock, Severity.DEGRADED, "CPU_SATURATION", scope, "High load"), null);
+            assertTrue(transport.payloads.getFirst().contains("Incident 20260111"));
+            assertFalse(transport.payloads.getFirst().contains("World " + scope));
+        }
+    }
+
+    @Test
     void savedMessageNamesTheServerWorldIncidentEvidenceAndNextStep(@TempDir Path dir) throws Exception {
         MutableClock clock = new MutableClock(START, ZoneOffset.UTC);
         FakeTransport transport = new FakeTransport();

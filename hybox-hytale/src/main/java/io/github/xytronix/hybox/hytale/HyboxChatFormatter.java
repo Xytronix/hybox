@@ -200,8 +200,7 @@ final class HyboxChatFormatter {
         };
     }
 
-    static final String SHARING_NOTE = "Player names, paths and IP addresses are hidden. "
-        + "Check world names and mod data before you share it.";
+    static final String SHARING_NOTE = "Hybox applied privacy filters. Check names, addresses and mod data before sharing.";
 
     private static final DateTimeFormatter SAVED_TIME = DateTimeFormatter.ofPattern("HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 

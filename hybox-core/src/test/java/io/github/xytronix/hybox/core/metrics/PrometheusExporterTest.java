@@ -274,16 +274,26 @@ class PrometheusExporterTest {
     }
 
     @Test
+    void serverMessagesCannotCreateUnboundedDisconnectSeries() {
+        HealthGauges gauges = new HealthGauges();
+        for (int i = 0; i < 100; i++) {
+            gauges.incrementDisconnect("DisconnectReason{serverDisconnectReason='FormattedMessage@" + i + "'}");
+        }
+        assertEquals(Map.of("unknown", 100L), gauges.disconnects());
+        assertFalse(PrometheusExporter.render(gauges).contains("FormattedMessage"));
+    }
+
+    @Test
     void render_emitsDisconnectCountersByReason() {
         HealthGauges gauges = new HealthGauges();
-        gauges.incrementDisconnect("TIMEOUT");
-        gauges.incrementDisconnect("TIMEOUT");
-        gauges.incrementDisconnect("CLIENT_QUIT");
+        gauges.incrementDisconnect("server");
+        gauges.incrementDisconnect("server");
+        gauges.incrementDisconnect("client_quit");
         String text = PrometheusExporter.render(gauges);
 
         assertTrue(text.contains("# TYPE hybox_player_disconnects_total counter"), text);
-        assertTrue(text.contains("\nhybox_player_disconnects_total{reason=\"TIMEOUT\"} 2\n"), text);
-        assertTrue(text.contains("\nhybox_player_disconnects_total{reason=\"CLIENT_QUIT\"} 1\n"), text);
+        assertTrue(text.contains("\nhybox_player_disconnects_total{reason=\"server\"} 2\n"), text);
+        assertTrue(text.contains("\nhybox_player_disconnects_total{reason=\"client_quit\"} 1\n"), text);
     }
 
     @Test
